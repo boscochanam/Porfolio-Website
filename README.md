@@ -14,13 +14,13 @@ npm run preview   # serve dist/
 ```
 src/
   data/site.ts            all home-page copy: intro, experience, education, papers, recognition, tools, links, sky
-  data/project-pages.ts   standalone project pages (the cubing sheet)
+  data/pages.ts           hosted pages: sheets, reads, recipes, toys (the cubing sheet)
   content/projects/*.md   one file per project: home list fields + /projects/ card fields
   lib/brands.ts           brand marks (Simple Icons paths, site icons in public/brands/)
   lib/rich.ts             **bold** and [[brand|Label|url]] in copy strings
   components/             Intro, Timeline, ProjectList, Recognition, Tools, Footer (home)
-                          ProjectsGrid, ProjectArt, Cubing* (project pages); Tile, Brand, Icon (shared)
-  pages/                  index, projects/, projects/cubing/, 404
+                          ProjectsGrid, ProjectArt, PagesList, PagesGrid, Cubing*; Tile, Brand, Icon (shared)
+  pages/                  index, projects/, pages/, pages/cubing/, 404
   scripts/sky/            night-sky engine, scenes and palettes
   scripts/                ruler, slider, nav, cubing, ascii (404)
   styles/                 global.css, ruler.css, cubing.css, fonts.css
@@ -46,13 +46,13 @@ bench/                    performance benchmark
 
 Strings in `site.ts` and project frontmatter may use `**bold**`.
 
-### Adding a project page
+### Adding a page
 
-1. Add a route under `src/pages/projects/<slug>/`.
-2. Add an object to `src/data/project-pages.ts` with its `href`, `category`, summary and metadata.
-3. If it needs a new plate visual, extend the `art` union and add a plate component (see `src/components/CubingPlate.astro`).
+1. Add a route under `src/pages/pages/<slug>/`.
+2. Add an entry to `src/data/pages.ts`: `type` is `sheet`, `read`, `recipe` or `toy` (shown as Cheat sheet, Read, Recipe, Web toy), `icon` is a `Tile` icon key, `art` an optional preview plate, `updated` is an ISO date.
+3. It appears as a card on `/pages/` and as a row in the home Pages section, newest first.
 
-The `/projects/` page shows every selected-work project plus every project page at once. Entries with a `codeUrl` or `demoUrl` are listed first; entries without a public link stay at the end. Add a project-page object and it appears automatically. The home page lists projects as rows with a link to the grid.
+`/projects/` lists only the `src/content/projects/*.md` entries, linked ones first.
 
 ### Night sky
 

@@ -1,26 +1,29 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Header from '../../components/Header.astro';
 import Ruler from '../../components/Ruler.astro';
 import ProjectsGrid from '../../components/ProjectsGrid.astro';
 import Footer from '../../components/Footer.astro';
+import Icon from '../../components/Icon.astro';
 import { site } from '../../data/site';
 
 const description = 'Projects by Bosco Chanam: research, AI agents and tools I build for myself.';
 ---
 <Base title={`Projects · ${site.name}`} description={description}>
-  <Header />
   <main>
     <Ruler />
-    <section class="sec prj-page">
-      <div class="wrap">
-        <header class="sec-head prj-head" data-ruler="Projects">
-          <h1>Projects</h1>
-          <p>Research, AI agents and tools I build for myself.</p>
-        </header>
+    <div class="col">
+      <header class="intro prj-intro" id="top">
+        <div class="intro-meta label">
+          <a class="prj-back" href="/"><Icon name="arrow-right" class="ic" />{site.name}</a>
+        </div>
+        <h1>Projects</h1>
+        <p>Research, AI agents and tools I build for myself.</p>
+      </header>
+      <section class="blk">
+        <h2 class="blk-h label" data-ruler="Projects">All projects</h2>
         <ProjectsGrid />
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
   <Footer />
 </Base>

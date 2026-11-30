@@ -1,0 +1,29 @@
+---
+import Base from '../../layouts/Base.astro';
+import Ruler from '../../components/Ruler.astro';
+import PagesGrid from '../../components/PagesGrid.astro';
+import Footer from '../../components/Footer.astro';
+import Icon from '../../components/Icon.astro';
+import { site } from '../../data/site';
+
+const description = 'Pages by Bosco Chanam: cheat sheets, things to read, recipes and small web toys.';
+---
+<Base title={`Pages · ${site.name}`} description={description}>
+  <main>
+    <Ruler />
+    <div class="col">
+      <header class="intro prj-intro" id="top">
+        <div class="intro-meta label">
+          <a class="prj-back" href="/"><Icon name="arrow-right" class="ic" />{site.name}</a>
+        </div>
+        <h1>Pages</h1>
+        <p>Cheat sheets, things to read, recipes and small web toys.</p>
+      </header>
+      <section class="blk">
+        <h2 class="blk-h label" data-ruler="Pages">Newest first</h2>
+        <PagesGrid />
+      </section>
+    </div>
+  </main>
+  <Footer />
+</Base>

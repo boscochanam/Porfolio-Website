@@ -1,11 +1,9 @@
 ---
 import { getCollection } from 'astro:content';
-import { projectPages } from '../data/project-pages';
 import Tile from './Tile.astro';
 const work = (await getCollection('projects')).filter((p) => p.data.home).sort((a, b) => a.data.order - b.data.order);
 const rows = [
   ...work.map((p) => ({ name: p.data.name ?? p.data.title, short: p.data.short ?? p.data.summary, icon: p.data.icon, href: '/projects/' })),
-  ...projectPages.map((p) => ({ name: p.title, short: p.short, icon: 'cube', href: p.href })),
 ];
 ---
 <section class="blk" id="work">

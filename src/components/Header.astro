@@ -2,10 +2,12 @@
 import { site } from '../data/site';
 const path = Astro.url.pathname;
 const onProjects = path === '/projects' || path.startsWith('/projects/');
+const onPages = path === '/pages' || path.startsWith('/pages/');
 type NavItem = { href: string; label: string; current?: boolean; section?: boolean };
 const nav: NavItem[] = [
   { href: '/#experience', label: 'Experience', section: true },
   { href: '/#work', label: 'Projects', section: true, current: onProjects },
+  { href: '/#pages', label: 'Pages', section: true, current: onPages },
   { href: '/#background', label: 'Research', section: true },
   { href: '/#tools', label: 'Tools', section: true },
   { href: '/#contact', label: 'Contact', section: true },

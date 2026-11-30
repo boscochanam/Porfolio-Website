@@ -1,0 +1,14 @@
+---
+import { pages, pageTypes } from '../data/pages';
+import Tile from './Tile.astro';
+const rows = [...pages].sort((a, b) => b.updated.localeCompare(a.updated));
+---
+<section class="blk" id="pages">
+  <h2 class="blk-h label" data-ruler="Pages" data-nav="pages">Pages</h2>
+  <ul class="ln-list">
+    {rows.map((e) => (
+      <li><Tile icon={e.icon} /><a class="ln-main" href={e.href}><span class="ln-name">{e.title}</span><span class="ln-short">{pageTypes[e.type]} · {e.short}</span></a></li>
+    ))}
+  </ul>
+  <a class="blk-more" href="/pages/">All pages</a>
+</section>

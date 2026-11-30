@@ -1,13 +1,16 @@
 ---
 import { about, links, site } from '../data/site';
 import Icon from './Icon.astro';
+
+interface Props { line?: string; back?: { href: string; label: string } }
+const { line = 'More project pages live in Projects.', back = { href: '/projects/', label: '← Back to projects' } } = Astro.props;
 ---
 <footer class="foot-block article-foot">
   <div class="wrap article-foot-grid">
     <div>
       <p class="label">{site.name} · {site.role}</p>
-      <p class="article-foot-line">More project pages live in Projects.</p>
-      <a class="article-foot-back" href="/projects/">← Back to projects</a>
+      <p class="article-foot-line">{line}</p>
+      <a class="article-foot-back" href={back.href}>{back.label}</a>
     </div>
     <div class="article-foot-links">
       <a href={`mailto:${links.email}`}><Icon name="mail" />{links.email}</a>

@@ -51,5 +51,6 @@ const site = 'https://boscochanam.com';
 export default defineConfig({
   site,
   build: { inlineStylesheets: 'always' },
+  redirects: { '/projects/cubing': '/pages/cubing/' },
   integrations: [preloadSharedChunks(), sitemap(site)],
 });

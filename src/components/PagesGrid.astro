@@ -1,0 +1,24 @@
+---
+import { pages, pageTypes } from '../data/pages';
+import CubingPlate from './CubingPlate.astro';
+import Tile from './Tile.astro';
+
+const entries = [...pages].sort((a, b) => b.updated.localeCompare(a.updated));
+const month = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+---
+<ul class:list={['pg-grid', { 'pg-odd': entries.length % 2 === 1 }]}>
+  {entries.map((e) => (
+    <li>
+      <a class="pg-card" href={e.href}>
+        <span class="pg-art" aria-hidden="true">
+          {e.art === 'cubing' ? <CubingPlate /> : <Tile icon={e.icon} />}
+        </span>
+        <span class="pg-body">
+          <span class="pg-meta"><span>{pageTypes[e.type]}</span><time datetime={e.updated}>{month.format(new Date(`${e.updated}T00:00:00Z`))}</time></span>
+          <span class="pg-title">{e.title}</span>
+          <span class="pg-short">{e.short}</span>
+        </span>
+      </a>
+    </li>
+  ))}
+</ul>

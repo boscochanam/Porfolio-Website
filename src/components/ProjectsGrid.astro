@@ -1,26 +1,19 @@
 ---
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { projectPages, type ProjectPage } from '../data/project-pages';
-import CubingPlate from './CubingPlate.astro';
 import ProjectArt from './ProjectArt.astro';
+import Tile from './Tile.astro';
 import { rich } from '../lib/rich';
 import Icon from './Icon.astro';
 
 type WorkProject = CollectionEntry<'projects'>;
-type PageEntry = { type: 'page'; data: ProjectPage };
 type WorkEntry = {
-  type: 'work';
   project: WorkProject;
   code: string | null;
   demo: string | null;
 };
-type Entry = PageEntry | WorkEntry;
-
-const num = (n: number) => String(n).padStart(2, '0');
 
 const work = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
 const workEntry = (project: WorkProject): WorkEntry => ({
-  type: 'work',
   project,
   code: project.data.codeUrl && project.data.codeUrl !== '#' ? project.data.codeUrl : null,
   demo: project.data.demoUrl && project.data.demoUrl !== '#' ? project.data.demoUrl : null,
@@ -28,70 +21,32 @@ const workEntry = (project: WorkProject): WorkEntry => ({
 const workEntries = work.map(workEntry);
 const linked = workEntries.filter((entry) => entry.code || entry.demo);
 const unlinked = workEntries.filter((entry) => !entry.code && !entry.demo);
-const entries: Entry[] = [
-  ...projectPages.map((data): PageEntry => ({ type: 'page', data })),
-  ...linked,
-  ...unlinked,
-];
-const showMore = entries.length % 2 === 1;
+const entries = [...linked, ...unlinked];
 ---
-<div class="prj">
-  {entries.map((entry, i) => entry.type === 'page' ? (
-    <article class="prj-tile">
-      <a class="prj-plate" href={entry.data.href}>
-        <span class="prj-plate-top">
-          <span class="label">{entry.data.category} · {entry.data.title}</span>
-          <span class="prj-fig-no">{num(i + 1)} / {num(entries.length)}</span>
-        </span>
-        {entry.data.art === 'cubing' && <CubingPlate />}
-        <span class="prj-plate-foot">
-          {entry.data.plateFoot.map(([value, label]) => <span><b>{value}</b> {label}</span>)}
-        </span>
-      </a>
-
-      <div class="prj-body">
-        <p class="label">{entry.data.category}</p>
-        <h2><a href={entry.data.href}>{entry.data.title}</a></h2>
-        <p class="prj-summary">{entry.data.summary}</p>
-        <p class="prj-spec">{entry.data.meta.map(([, value]) => value).join(' · ')}</p>
-        <a class="prj-open" href={entry.data.href}>{entry.data.cta} <Icon name="arrow-right" class="ic" /></a>
+<div class="cs-list">
+  {entries.map((entry) => (
+    <article class="cs">
+      <div class="cs-id">
+        <Tile icon={entry.project.data.icon} />
+        <span class="ln-main"><span class="ln-name">{entry.project.data.name ?? entry.project.data.title}</span><span class="ln-short">{entry.project.data.kind}</span></span>
       </div>
-    </article>
-  ) : (
-    <article class="prj-tile">
       {entry.project.data.demoVideo ? (
-        <video class="prj-media" data-autoplay src={entry.project.data.demoVideo} poster={entry.project.data.demoPoster} muted loop playsinline preload="none" aria-label={`${entry.project.data.title} demo`}></video>
-      ) : entry.project.data.art ? (
-        <div class="prj-media media-art"><ProjectArt art={entry.project.data.art} label={`Illustration: ${entry.project.data.title}`} /></div>
-      ) : (
-        <div class="prj-media prj-media-empty"><span class="label">Visual coming</span></div>
+        <video class="cs-media" data-autoplay src={entry.project.data.demoVideo} poster={entry.project.data.demoPoster} muted loop playsinline preload="none" aria-label={`${entry.project.data.title} demo`}></video>
+      ) : entry.project.data.art && (
+        <div class="cs-media media-art"><ProjectArt art={entry.project.data.art} label={`Illustration: ${entry.project.data.title}`} /></div>
       )}
-
-      <div class="prj-body">
-        <p class="label">{entry.project.data.kind}</p>
-        <h2>{entry.project.data.title}</h2>
-        <p class="prj-summary">{entry.project.data.summary}</p>
-        <p class="prj-outcome" set:html={rich(entry.project.data.outcome)} />
-        {entry.project.data.stack.length > 0 && <p class="prj-stack">{entry.project.data.stack.join(' · ')}</p>}
-        {(entry.code || entry.demo) && (
-          <div class="prj-links">
-            {entry.code && <a class="ik" href={entry.code}><span>Code</span><Icon name="arrow" class="ext" /></a>}
-            {entry.demo && <a class="ik" href={entry.demo}><span>Demo</span><Icon name="arrow" class="ext" /></a>}
-          </div>
-        )}
-        {entry.project.data.note && <p class="prj-note">{entry.project.data.note}</p>}
-      </div>
+      <p class="cs-summary">{entry.project.data.summary}</p>
+      <p class="cs-outcome" set:html={rich(entry.project.data.outcome)} />
+      {entry.project.data.stack.length > 0 && <p class="cs-stack">{entry.project.data.stack.join(' · ')}</p>}
+      {(entry.code || entry.demo) && (
+        <div class="cs-links">
+          {entry.code && <a class="ik" href={entry.code}><span>Code</span><Icon name="arrow" class="ext" /></a>}
+          {entry.demo && <a class="ik" href={entry.demo}><span>Demo</span><Icon name="arrow" class="ext" /></a>}
+        </div>
+      )}
+      {entry.project.data.note && <p class="cs-stack">{entry.project.data.note}</p>}
     </article>
   ))}
-
-  {showMore && (
-    <aside class="prj-more">
-      <span class="prj-more-mark" aria-hidden="true">+</span>
-      <p class="label">More on the bench</p>
-      <p class="prj-more-line">More projects are added as they're built.</p>
-      <a class="prj-open" href="/#work">Back to home <Icon name="arrow-right" class="ic" /></a>
-    </aside>
-  )}
 </div>
 
 <script>

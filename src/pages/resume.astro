@@ -1,165 +1,53 @@
 ---
-import { getCollection } from 'astro:content';
 import qrcode from 'qrcode-generator';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { background, education, experience, links, site } from '../data/site';
-import { resume } from '../data/resume';
-import { rich } from '../lib/rich';
+import { site } from '../data/site';
 import '../styles/resume.css';
 
-const description = `Résumé of ${site.name}, ${site.role} in Pune: experience, selected projects, education and publications.`;
+const description = `Résumé of ${site.name} — scan the QR code to open the latest PDF.`;
+const pdfUrl = '/resume.pdf';
+const pdfHref = new URL(pdfUrl, Astro.site).href;
+const pdfDisplay = pdfHref.replace(/^https?:\/\//, '');
 
-const homeUrl = new URL('/', Astro.site).href;
 const qr = qrcode(0, 'Q');
-qr.addData(homeUrl);
+qr.addData(pdfHref);
 qr.make();
 // qrcode-generator's margin is in SVG units, not modules: 4 modules of quiet zone.
 const qrSvg = qr.createSvgTag({ cellSize: 5, margin: 20, scalable: true });
-
-const work = (await getCollection('projects'))
-  .filter((p) => p.data.home)
-  .sort((a, b) => a.data.order - b.data.order);
-
-const contacts = [
-  { href: `mailto:${links.email}`, icon: 'mail', label: links.email },
-  { href: links.github, icon: 'github', label: 'github.com/boscochanam' },
-  { href: links.linkedin, icon: 'linkedin', label: 'linkedin.com/in/boscochanam' },
-  { href: links.x, icon: 'x', label: links.xHandle },
-] as const;
-
-const recognition = background.recognition.filter((item) =>
-  !item.title.startsWith('Talk:'),
-);
 ---
 <Base title={`Résumé · ${site.name}`} description={description} ogType="profile" sky={false}>
-  <main class="rs-page" id="top">
-    <div class="rs-top">
-      <nav class="rs-switch" aria-label="Résumé or website">
+  <main class="rq">
+    <header class="rq-top">
+      <nav class="rq-switch" aria-label="Résumé or website">
         <a href="/resume/" aria-current="page">Résumé</a>
         <a href="/">Website</a>
       </nav>
-      <button class="rs-print" type="button" data-print>Print / Save PDF</button>
+    </header>
+
+    <div class="rq-center">
+      <section class="rq-card" aria-labelledby="rq-name">
+        <div class="rq-copy">
+          <p class="rq-kicker">Résumé · latest PDF</p>
+          <h1 class="rq-name" id="rq-name">{site.name}</h1>
+          <p class="rq-role">{site.role} <span aria-hidden="true">·</span> Pune, India</p>
+          <p class="rq-lede">Scan the code to open my latest résumé. It opens directly as a one-page PDF.</p>
+          <div class="rq-actions">
+            <a class="rq-btn rq-btn-solid" href={pdfUrl} target="_blank" rel="noopener">Open PDF<Icon name="arrow" /></a>
+            <a class="rq-btn" href={pdfUrl} download="Bosco_Chanam_Resume.pdf"><Icon name="download" />Download</a>
+          </div>
+          <p class="rq-url"><a href={pdfUrl}>{pdfDisplay}</a></p>
+        </div>
+
+        <div class="rq-qr">
+          <a class="rq-qr-code" href={pdfUrl} aria-label="QR code — open the résumé PDF" set:html={qrSvg}></a>
+          <p class="rq-qr-cap">Scan to open the PDF</p>
+        </div>
+      </section>
     </div>
 
-    <article class="rs-sheet" aria-labelledby="rs-name">
-      <header class="rs-head">
-        <div class="rs-id">
-          <p class="rs-kicker">Curriculum vitae · {resume.updated}</p>
-          <h1 class="rs-name" id="rs-name">{site.name}</h1>
-          <p class="rs-role">{site.role} <span aria-hidden="true">·</span> Pune, India</p>
-          <div class="rs-contact">
-            {contacts.map((c) => (
-              <a href={c.href}><Icon name={c.icon} />{c.label}</a>
-            ))}
-          </div>
-        </div>
-        <aside class="rs-qr">
-          <a class="rs-qr-code" href="/" aria-label={`QR code — open ${homeUrl}`} set:html={qrSvg}></a>
-          <p class="rs-qr-cap">Scan for my homepage</p>
-          <a class="rs-qr-url" href="/">boscochanam.com</a>
-        </aside>
-      </header>
-
-      <p class="rs-summary">{resume.summary}</p>
-
-      <div class="rs-grid">
-        <div class="rs-main">
-          <section class="rs-sec" aria-labelledby="rs-exp">
-            <h2 class="rs-sec-h" id="rs-exp">Experience</h2>
-            {experience.map((org) => (
-              <div class="rs-org">
-                <p class="rs-org-name">{org.org}</p>
-                {org.roles.map((role) => (
-                  <div class="rs-job">
-                    <div class="rs-job-head">
-                      <p class="rs-job-title">{role.title}</p>
-                      <p class="rs-job-span">{role.dates[0]} – {role.dates[1]}</p>
-                    </div>
-                    <p class="rs-job-meta">{role.meta}</p>
-                    {'points' in role && role.points && (
-                      <ul class="rs-points">
-                        {role.points.map((point) => <li>{point}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </section>
-
-          <section class="rs-sec" aria-labelledby="rs-projects">
-            <h2 class="rs-sec-h" id="rs-projects">Selected projects</h2>
-            <div class="rs-projects">
-              {work.map((p) => (
-                <div class="rs-proj">
-                  <h3>{p.data.name ?? p.data.title}</h3>
-                  <p class="rs-proj-short" set:html={rich(p.data.short ?? p.data.summary)} />
-                  <p class="rs-proj-out" set:html={rich(p.data.outcome)} />
-                  <p class="rs-proj-stack">{p.data.stack.join(' · ')}</p>
-                </div>
-              ))}
-            </div>
-            <p class="rs-more"><a href="/projects/">All projects <Icon name="arrow" /></a></p>
-          </section>
-
-          <section class="rs-sec" aria-labelledby="rs-edu">
-            <h2 class="rs-sec-h" id="rs-edu">Education</h2>
-            <div class="rs-edu">
-              <p class="rs-edu-degree">{education.degree}</p>
-              <p class="rs-edu-school">{education.school} <span aria-hidden="true">·</span> Pune, India</p>
-            </div>
-          </section>
-
-          <section class="rs-sec" aria-labelledby="rs-pubs">
-            <h2 class="rs-sec-h" id="rs-pubs">Publications</h2>
-            {background.papers.map((paper) => (
-              <div class="rs-paper">
-                <p class="rs-paper-title">
-                  {paper.url ? <a href={paper.url}>{paper.title}</a> : paper.title}
-                </p>
-                <p class="rs-paper-meta">{paper.meta}</p>
-              </div>
-            ))}
-          </section>
-        </div>
-
-        <aside class="rs-side">
-          <section class="rs-sec" aria-labelledby="rs-toolkit">
-            <h2 class="rs-sec-h" id="rs-toolkit">Toolkit</h2>
-            {resume.skillGroups.map((group) => (
-              <div class="rs-skill">
-                <p class="rs-skill-label">{group.label}</p>
-                <p class="rs-skill-items">{group.items.join(' · ')}</p>
-              </div>
-            ))}
-          </section>
-
-          <section class="rs-sec" aria-labelledby="rs-recognition">
-            <h2 class="rs-sec-h" id="rs-recognition">Recognition</h2>
-            <ul class="rs-awards">
-              {recognition.map((item) => (
-                <li>
-                  <span class="rs-award-title">
-                    {item.url ? <a href={item.url}>{item.title}</a> : item.title}
-                  </span>
-                  <span class="rs-award-meta">{item.meta}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
-      </div>
-
-      <footer class="rs-foot">
-        <p>{site.name} · Résumé · {resume.updated}</p>
-        <p><a href="/">boscochanam.com</a><span aria-hidden="true"> · </span><a href={`mailto:${links.email}`}>{links.email}</a></p>
-      </footer>
-    </article>
+    <footer class="rq-foot">
+      <a href="/">Back to boscochanam.com<Icon name="arrow" /></a>
+    </footer>
   </main>
 </Base>
-
-<script>
-  const print = document.querySelector<HTMLButtonElement>('[data-print]');
-  print?.addEventListener('click', () => window.print());
-</script>

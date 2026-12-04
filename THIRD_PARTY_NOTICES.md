@@ -2,7 +2,7 @@
 
 ## Icons
 - **Simple Icons** (brand paths in `src/lib/brands.ts`, `src/components/Icon.astro`): CC0 1.0, https://simpleicons.org. The OpenAI and LinkedIn paths come from simple-icons@10.4.0, before they were removed from the set.
-- **Lucide** (mail, file, arrow, copy, calendar and paper glyphs in `src/components/Icon.astro` and `src/components/Tile.astro`): ISC License, https://lucide.dev.
+- **Lucide** (mail, file, arrow, copy, download, calendar and paper glyphs in `src/components/Icon.astro` and `src/components/Tile.astro`): ISC License, https://lucide.dev.
 
   Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
 

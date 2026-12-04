@@ -14,7 +14,6 @@ npm run preview   # serve dist/
 ```
 src/
   data/site.ts            all home-page copy: intro, experience, education, papers, recognition, tools, links, sky
-  data/resume.ts          résumé summary and skill groups (experience and links come from site.ts)
   data/pages.ts           hosted pages: sheets, reads, recipes, toys (the cubing sheet)
   content/projects/*.md   one file per project: home list fields + /projects/ card fields
   lib/brands.ts           brand marks (Simple Icons paths, site icons in public/brands/)
@@ -40,8 +39,8 @@ bench/                    performance benchmark
 | Intro, timeline, education, papers, awards, tools, links | `src/data/site.ts` |
 | Inline logos in copy | write `[[brand|Label]]` or `[[brand|Label|url]]`; keys live in `src/lib/brands.ts` |
 | Paper and recognition links | add `url` to an item in `src/data/site.ts`; rows without one stay plain |
-| Résumé summary and skills | `src/data/resume.ts` |
-| Résumé layout, QR and print styles | `src/pages/resume.astro`, `src/styles/resume.css` |
+| Latest résumé PDF | replace `public/resume.pdf` |
+| Résumé QR page, switch and download links | `src/pages/resume.astro`, `src/styles/resume.css` |
 | Home project rows | `src/content/projects/*.md` (`name`, `short`, `icon`, `home: false` to hide) |
 | Project cards on `/projects/` | same files (`title`, `kind`, `summary`, `outcome`, `stack`, `art`) |
 | Row icon tiles (brand, calendar, paper, cube) | `src/components/Tile.astro` |
@@ -63,7 +62,7 @@ Strings in `site.ts` and project frontmatter may use `**bold**`.
 
 ### Résumé
 
-`/resume/` is a standalone, printable CV, linked from the QR icon in the home intro. Its QR code is generated at build time from `site` in `astro.config.mjs`, so it always opens the home page. The switch at the top goes between the résumé (the default view) and the website; **Print / Save PDF** and the `@media print` styles turn the sheet into a clean A4 document. The résumé takes experience, education, papers, recognition and links from `site.ts`, and projects from `src/content/projects/`.
+`/resume/` is a QR share page, linked from the QR icon in the home intro. Its QR code is generated at build time from `site` in `astro.config.mjs` and opens `/resume.pdf` directly — a plain PDF file, not an HTML wrapper. The PDF links back to `boscochanam.com` from its header. The switch at the top goes between the résumé QR page (the default view) and the website; **Open PDF** and **Download** also expose the file. To update the résumé, replace `public/resume.pdf`.
 
 ### Hosted pages (API-published)
 

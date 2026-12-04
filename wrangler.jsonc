@@ -13,6 +13,9 @@
   "kv_namespaces": [
     { "binding": "PAGES" }
   ],
+  "triggers": {
+    "crons": ["23 * * * *"]
+  },
   "observability": {
     "enabled": true
   }

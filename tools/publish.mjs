@@ -6,8 +6,8 @@ import path from 'node:path';
 import { contentTypeFor, isValidSlug } from '../worker/lib/content.js';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const VALUE_OPTIONS = new Set(['slug', 'title', 'description', 'label', 'password', 'url', 'token']);
-const BOOLEAN_OPTIONS = new Set(['public', 'unlisted', 'listed', 'no-prune', 'dry-run', 'json', 'help']);
+const VALUE_OPTIONS = new Set(['slug', 'title', 'description', 'label', 'password', 'url', 'token', 'ttl']);
+const BOOLEAN_OPTIONS = new Set(['public', 'unlisted', 'listed', 'no-prune', 'dry-run', 'json', 'help', 'persistent']);
 
 const args = process.argv.slice(2);
 if (!args.length || args[0] === '-h' || args[0] === '--help' || args[0] === 'help') usage();
@@ -16,6 +16,7 @@ let command = 'publish';
 if (['list', 'delete', 'password'].includes(args[0])) command = args.shift();
 const opts = parseOptions(args);
 if (opts['no-prune']) opts.prune = false;
+if (opts.persistent && opts.ttl === undefined) opts.ttl = '0';
 
 if (opts.help) usage();
 if (opts.public && opts.password) fail('Use either --password or --public, not both.');
@@ -50,6 +51,7 @@ async function publishCommand() {
   if (opts.label !== undefined) metadata.label = String(opts.label);
   if (opts.unlisted) metadata.listed = false;
   if (opts.listed) metadata.listed = true;
+  if (opts.ttl !== undefined) metadata.expiresAt = ttlToExpiresAt(opts.ttl);
   if (opts.public) metadata.password = null;
   else if (opts.password !== undefined) metadata.password = String(opts.password);
 
@@ -122,11 +124,14 @@ async function deleteCommand() {
 async function passwordCommand() {
   requireToken();
   const slug = requireSlug(opts._[0] || opts.slug);
-  if (opts.password === undefined && !opts.public) fail('Pass --password <value> or --public.');
+  if (opts.password === undefined && !opts.public && opts.ttl === undefined) fail('Pass --password <value>, --public, or --ttl <duration>.');
   await getAdminPage(slug);
-  const metadata = opts.public ? { password: null } : { password: String(opts.password) };
+  const metadata = {};
+  if (opts.public) metadata.password = null;
+  else if (opts.password !== undefined) metadata.password = String(opts.password);
+  if (opts.ttl !== undefined) metadata.expiresAt = ttlToExpiresAt(opts.ttl);
   const result = await request(`/api/pages/${slug}`, { method: 'PUT', body: JSON.stringify(metadata), headers: { 'content-type': 'application/json' } });
-  console.log(`${result.page.protected ? 'Password set for' : 'Password removed from'} ${slug}.`);
+  console.log(`${slug}: ${result.page.protected ? 'password protected' : 'public'}${result.page.expiresAt ? `, expires ${formatExpiry(result.page.expiresAt)}` : ', permanent'}.`);
 }
 
 async function getAdminPage(slug, { missingOk = false } = {}) {
@@ -200,7 +205,8 @@ function printPages(pages, { json = false } = {}) {
   }
   console.log('SLUG                     TITLE                                UPDATED     ACCESS');
   for (const page of pages) {
-    const access = `${page.protected ? 'password' : 'public'}${page.listed === false ? ', unlisted' : ''}`;
+    const expiry = page.expiresAt ? `, expires ${formatExpiry(page.expiresAt)}` : '';
+    const access = `${page.protected ? 'password' : 'public'}${page.listed === false ? ', unlisted' : ''}${expiry}`;
     console.log(`${String(page.slug).padEnd(24)} ${String(page.title).slice(0, 36).padEnd(36)} ${String(page.updatedAt || '').slice(0, 10)}  ${access}`);
   }
 }
@@ -266,6 +272,34 @@ function humanize(slug) {
   return slug.split('-').map((word) => word === 'mscs' ? 'MSCS' : word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
 }
 
+function ttlToExpiresAt(value) {
+  const raw = String(value).trim().toLowerCase();
+  if (['0', 'none', 'never', 'off', 'persistent'].includes(raw)) return null;
+  let seconds = 0;
+  if (/^\d+$/.test(raw)) {
+    seconds = Number(raw);
+  } else {
+    const pattern = /(\d+(?:\.\d+)?)\s*(d|h|m|s)/g;
+    let consumed = '';
+    let match;
+    while ((match = pattern.exec(raw))) {
+      consumed += match[0];
+      seconds += Number(match[1]) * ({ d: 86_400, h: 3_600, m: 60, s: 1 }[match[2]]);
+    }
+    if (!consumed || consumed.replace(/\s+/g, '') !== raw.replace(/\s+/g, '')) {
+      fail(`Invalid --ttl "${value}". Use e.g. 1h, 90m, 7d, 3600, or 0 for no expiry.`);
+    }
+  }
+  if (!seconds || seconds < 1 || seconds > 31_536_000) fail('--ttl must be between 1 second and 365 days.');
+  return new Date(Date.now() + seconds * 1000).toISOString();
+}
+
+function formatExpiry(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'invalid date';
+  return `${date.toISOString().slice(0, 16).replace('T', ' ')}Z`;
+}
+
 function humanBytes(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -276,10 +310,14 @@ function usage() {
   console.log(`Usage:
   npm run publish -- <file|dir> --slug <slug> [--title "Title"] [--description "Text"]
                      [--password "secret" | --public] [--unlisted | --listed]
-                     [--label "Hosted"] [--no-prune] [--dry-run]
-  npm run publish -- password <slug> [--password "secret" | --public]
+                     [--ttl 1h | --persistent] [--label "Hosted"] [--no-prune] [--dry-run]
+  npm run publish -- password <slug> [--password "secret" | --public] [--ttl 1h | --persistent]
   npm run publish -- list [--slug <slug>] [--json]
   npm run publish -- delete <slug>
+
+Lifetime:
+  --ttl accepts 1h, 90m, 7d, 3600 (seconds), or 0/--persistent for no expiry.
+  Pages with a lifetime disappear from /pages/ and return 404 after it passes.
 
 Config:
   PAGES_API_URL    default https://boscochanam.com

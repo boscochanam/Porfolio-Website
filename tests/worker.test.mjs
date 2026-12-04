@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../worker/index.js';
+import worker, { scheduled } from '../worker/index.js';
 import { contentTypeFor, escapeHtml, isValidSlug, normalizeFilePath, withCharset } from '../worker/lib/content.js';
 import { hashPassword, verifyPassword } from '../worker/lib/password.js';
 import { signSession, verifySession } from '../worker/lib/session.js';
@@ -270,6 +270,51 @@ test('login redirects do not loop back to the auth route', async () => {
   });
   assert.equal(response.status, 303);
   assert.equal(response.headers.get('location'), '/p/secret/');
+});
+
+test('page lifetimes hide expired pages', async () => {
+  const env = makeEnv();
+  let response = await callAdmin(env, '/api/pages/temp', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'Temporary', ttlSeconds: 3600 }),
+  });
+  assert.equal(response.status, 200);
+  const meta = (await response.json()).page;
+  assert.ok(meta.expiresAt);
+  const remaining = Date.parse(meta.expiresAt) - Date.now();
+  assert.ok(remaining > 3_500_000 && remaining <= 3_600_000);
+
+  await upload(env, 'temp', 'index.html', '<p>temporary</p>');
+  response = await call(env, '/p/temp/', { headers: { accept: 'text/html' } });
+  assert.equal(response.status, 200);
+
+  response = await callAdmin(env, '/api/pages/temp', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ expiresAt: new Date(Date.now() - 1000).toISOString() }),
+  });
+  assert.equal(response.status, 200);
+
+  response = await call(env, '/p/temp/', { headers: { accept: 'text/html' } });
+  assert.equal(response.status, 404);
+  response = await call(env, '/api/pages');
+  assert.equal((await response.json()).pages.length, 0);
+  response = await callAdmin(env, '/api/admin/pages/temp');
+  assert.equal(response.status, 404);
+});
+
+test('scheduled cleanup removes expired pages and files', async () => {
+  const env = makeEnv();
+  await putPage(env, 'gone', { title: 'Gone', expiresAt: new Date(Date.now() - 1000).toISOString() });
+  await upload(env, 'gone', 'index.html', '<p>gone</p>');
+
+  const pending = [];
+  await scheduled({}, env, { waitUntil(promise) { pending.push(promise); } });
+  await Promise.all(pending);
+
+  assert.equal(env.PAGES.data.has('page:gone'), false);
+  assert.equal(env.PAGES.data.has('file:gone:index.html'), false);
 });
 
 function makeEnv() {

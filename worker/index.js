@@ -1,7 +1,7 @@
 import { contentTypeFor, isValidSlug, normalizeFilePath, withCharset } from './lib/content.js';
 import { hashPassword, kdfIterations, verifyPassword } from './lib/password.js';
 import { cookieName, expiredCookie, readCookie, sessionCookie, signSession, timingSafeEqual, verifySession } from './lib/session.js';
-import { deleteFile, deletePage, getFile, getPage, listFiles, listPages, putFile, putPage, StorageNotConfiguredError } from './lib/store.js';
+import { deleteFile, deletePage, getFile, getPage, isExpired, listFiles, listPages, putFile, putPage, StorageNotConfiguredError } from './lib/store.js';
 import { injectHostedPages, renderError, renderLogin, renderNotFound } from './lib/render.js';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -45,6 +45,17 @@ export default {
     }
   },
 };
+
+export async function scheduled(event, env, ctx) {
+  try {
+    const pages = await listPages(env, { includeUnlisted: true, includeExpired: true });
+    for (const meta of pages) {
+      if (isExpired(meta)) ctx.waitUntil(deletePage(env, meta.slug));
+    }
+  } catch (error) {
+    console.error('pages cleanup failed', error);
+  }
+}
 
 async function handlePagesIndex(request, env, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return env.ASSETS.fetch(request);
@@ -309,6 +320,8 @@ async function handleApi(request, env, url) {
     }
     if (parts.length === 5 && parts[4] === 'files' && request.method === 'GET') {
       if (!isValidSlug(parts[3])) return jsonError(404, 'Not found');
+      const meta = await getPage(env, parts[3]);
+      if (!meta) return jsonError(404, 'Not found');
       const files = await listFiles(env, parts[3]);
       return json({ files: files.map(({ path, contentType, size, updatedAt }) => ({ path, contentType, size, updatedAt })) });
     }
@@ -371,6 +384,27 @@ async function updatePage(request, env, slug) {
     listed = body.listed;
   }
 
+  let expiresAt = existing?.expiresAt || null;
+  if (body.expiresAt !== undefined) {
+    if (body.expiresAt === null || body.expiresAt === '') {
+      expiresAt = null;
+    } else if (typeof body.expiresAt !== 'string') {
+      return jsonError(400, 'expiresAt must be an ISO date string or null');
+    } else {
+      const parsed = Date.parse(body.expiresAt);
+      if (!Number.isFinite(parsed)) return jsonError(400, 'expiresAt must be a valid ISO date string');
+      expiresAt = new Date(parsed).toISOString();
+    }
+  } else if (body.ttlSeconds !== undefined) {
+    if (body.ttlSeconds === null || body.ttlSeconds === 0) {
+      expiresAt = null;
+    } else if (typeof body.ttlSeconds !== 'number' || !Number.isFinite(body.ttlSeconds) || body.ttlSeconds < 1 || body.ttlSeconds > 31_536_000) {
+      return jsonError(400, 'ttlSeconds must be a number between 1 and 31536000');
+    } else {
+      expiresAt = new Date(Date.now() + body.ttlSeconds * 1000).toISOString();
+    }
+  }
+
   let password = existing?.password || null;
   if (Object.prototype.hasOwnProperty.call(body, 'password')) {
     if (body.password === null || body.password === '') {
@@ -391,6 +425,7 @@ async function updatePage(request, env, slug) {
     label,
     listed,
     password,
+    expiresAt,
     createdAt: existing?.createdAt || now,
     updatedAt: now,
   };
@@ -429,6 +464,7 @@ function publicMeta(meta) {
     label: meta.label || 'Hosted',
     createdAt: meta.createdAt || null,
     updatedAt: meta.updatedAt || null,
+    expiresAt: meta.expiresAt || null,
     protected: Boolean(meta.password),
     url: `/p/${meta.slug}/`,
   };

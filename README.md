@@ -78,7 +78,7 @@ npm run publish -- ./dashboard --slug mscs --title "MSCS dashboard" --password '
 npm run publish -- ./notes.html --slug notes --title "Notes" --public
 ```
 
-The CLI uploads assets first and `index.html` last, then removes files that are no longer in the directory. Useful flags: `--unlisted` hides a page from `/pages/` but leaves it reachable by URL; `--listed` puts it back; `--no-prune` keeps old files; `--dry-run` prints what would be sent. Manage existing pages with:
+The CLI uploads assets first and `index.html` last, then removes files that are no longer in the directory. Useful flags: `--ttl 1h` gives the page a lifetime (`90m`, `7d`, `3600`, or `--persistent` to clear); expired pages disappear from `/pages/` and return 404; `--unlisted` hides a page from `/pages/` but leaves it reachable by URL; `--listed` puts it back; `--no-prune` keeps old files; `--dry-run` prints what would be sent. Manage existing pages with:
 
 ```sh
 npm run publish -- list
@@ -95,7 +95,7 @@ Use relative URLs in a published site (`assets/app.css`, not `/assets/app.css`) 
 | --- | --- | --- |
 | `GET` | `/api/pages` | Listed pages (public metadata) |
 | `GET` | `/api/pages/<slug>` | One listed page's metadata |
-| `PUT` | `/api/pages/<slug>` | Create/update metadata: `title`, `description`, `listed`, `label`, `password` (`null` clears) |
+| `PUT` | `/api/pages/<slug>` | Create/update metadata: `title`, `description`, `listed`, `label`, `password` (`null` clears), `expiresAt` (ISO date or `null`), or `ttlSeconds` |
 | `PUT` | `/api/pages/<slug>/file/<path>` | Raw file upload (`Content-Type` is preserved; `.html` is always HTML) |
 | `GET` | `/api/admin/pages` | All pages, including unlisted |
 | `GET` | `/api/admin/pages/<slug>` | One page, including unlisted |
@@ -118,7 +118,7 @@ curl -X PUT https://boscochanam.com/api/pages/mscs/file/index.html \
 
 Passwords are stored as PBKDF2-SHA256 hashes with a per-page salt. A correct password sets a signed, `HttpOnly`, `SameSite=Lax` session cookie scoped to `/p/<slug>/` for 7 days; changing or removing the password invalidates existing sessions. Login is limited to 8 attempts per IP per 15 minutes. Visit `/p/<slug>/__logout` to clear a session. Password protection is access control, not encryption: hosted pages share the portfolio origin, so only publish HTML you trust, and remember that anything in KV is readable by the account.
 
-Storage is Workers KV, so a single file is capped at 25 MB (the CLI caps uploads at 20 MB), and edits can take up to a minute to appear at other edge locations. For local work, copy `.dev.vars.example` to `.dev.vars` and run `npm run dev:worker`; plain `npm run dev` is the Astro-only server and does not include `/api/` or `/p/`. Run `npm test` for the Worker tests. After changing Worker code, `npm run deploy` ships it.
+Storage is Workers KV, so a single file is capped at 25 MB (the CLI caps uploads at 20 MB), and edits can take up to a minute to appear at other edge locations. Pages with a lifetime are hidden as soon as `expiresAt` passes, and an hourly Cron Trigger removes their metadata and files. For local work, copy `.dev.vars.example` to `.dev.vars` and run `npm run dev:worker`; plain `npm run dev` is the Astro-only server and does not include `/api/` or `/p/`. Run `npm test` for the Worker tests. After changing Worker code, `npm run deploy` ships it.
 
 ### Night sky
 

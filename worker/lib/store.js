@@ -15,20 +15,37 @@ function kv(env) {
 }
 
 export async function getPage(env, slug) {
-  return (await kv(env).get(metaKey(slug), { type: 'json' })) || null;
+  const meta = await kv(env).get(metaKey(slug), { type: 'json' });
+  if (!meta) return null;
+  if (isExpired(meta)) {
+    try {
+      await deletePage(env, slug);
+    } catch (error) {
+      console.error(`could not remove expired page ${slug}`, error);
+    }
+    return null;
+  }
+  return meta;
+}
+
+export function isExpired(meta, now = Date.now()) {
+  if (!meta || !meta.expiresAt) return false;
+  const time = Date.parse(meta.expiresAt);
+  return Number.isFinite(time) && time <= now;
 }
 
 export async function putPage(env, meta) {
   await kv(env).put(metaKey(meta.slug), JSON.stringify(meta));
 }
 
-export async function listPages(env, { includeUnlisted = false } = {}) {
+export async function listPages(env, { includeUnlisted = false, includeExpired = false } = {}) {
   const keys = await listKeys(env, 'page:');
   const pages = [];
   for (const key of keys) {
     try {
       const meta = await kv(env).get(key.name, { type: 'json' });
       if (!meta) continue;
+      if (!includeExpired && isExpired(meta)) continue;
       if (!includeUnlisted && meta.listed === false) continue;
       pages.push(meta);
     } catch (error) {

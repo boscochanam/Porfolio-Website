@@ -36,7 +36,9 @@ export function renderCards(pages) {
     const slug = escapeHtml(page.slug);
     const title = escapeHtml(page.title || page.slug);
     const description = escapeHtml(page.description || 'Published from my machine.');
-    const label = page.password ? 'Password' : escapeHtml(page.label || 'Hosted');
+    const label = page.password
+      ? (page.expiresAt ? 'Password · temporary' : 'Password')
+      : (page.expiresAt ? 'Temporary' : escapeHtml(page.label || 'Hosted'));
     const lock = page.password ? lockSvg('pg-lock') : '';
     const updated = escapeHtml(page.updatedAt || '');
     const month = escapeHtml(formatMonth(page.updatedAt));

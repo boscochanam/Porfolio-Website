@@ -185,18 +185,24 @@ async function handleAuth(request, env, url, slug, meta) {
     return pageResponse(renderLogin({ ...withNext, error: 'This page uses Face ID. Use the passkey button.' }), 400);
   }
 
-  if (!(await allowLogin(env, request, slug))) {
+  const gate = await reserveLoginAttempt(env, request, slug);
+  if (!gate.allowed) {
     return pageResponse(
-      renderLogin({ ...withNext, error: 'Too many attempts. Try again in 15 minutes.' }),
+      renderLogin({ ...withNext, error: retryMessage(gate.retryAfter) }),
       429,
-      { 'retry-after': String(LOGIN_WINDOW) },
+      { 'retry-after': String(gate.retryAfter) },
     );
   }
 
   if (password.length > 256 || !(await verifyPassword(password, meta.password))) {
-    return pageResponse(renderLogin({ ...withNext, error: 'That password didn’t work.' }), 401);
+    const wait = loginDelay(gate.attempts);
+    return pageResponse(renderLogin({
+      ...withNext,
+      error: wait ? `That password didn’t work. Try again in ${wait} seconds.` : 'That password didn’t work.',
+    }), 401);
   }
 
+  await clearLoginAttempts(env, request, slug);
   const expiresAt = Math.floor(Date.now() / 1000) + ttl;
   const token = await signSession(secret, slug, authId, expiresAt);
   return new Response(null, {
@@ -240,19 +246,57 @@ function authVersion(meta) {
   return meta.sessionId || meta.password?.id || null;
 }
 
-async function allowLogin(env, request, slug) {
-  if (!env.PAGES) return true;
-  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-  const key = `rl:${slug}:${ip}`;
+async function reserveLoginAttempt(env, request, slug) {
+  if (!env.PAGES) return { allowed: true, attempts: 0, retryAfter: 0 };
+  const key = loginKey(request, slug);
   try {
-    const current = Number(await env.PAGES.get(key)) || 0;
-    if (current >= LOGIN_LIMIT) return false;
-    await env.PAGES.put(key, String(current + 1), { expirationTtl: LOGIN_WINDOW });
-    return true;
+    const raw = await env.PAGES.get(key, { type: 'json' });
+    const record = raw && typeof raw === 'object' ? raw : {};
+    const attempts = Number.isInteger(record.attempts) && record.attempts >= 0 ? record.attempts : 0;
+    const last = Number(record.last) || 0;
+    const now = Date.now();
+    if (attempts >= LOGIN_LIMIT) return { allowed: false, attempts, retryAfter: LOGIN_WINDOW };
+    const wait = loginDelay(attempts);
+    if (last && now < last + wait * 1000) {
+      return {
+        allowed: false,
+        attempts,
+        retryAfter: Math.max(1, Math.ceil((last + wait * 1000 - now) / 1000)),
+      };
+    }
+    await env.PAGES.put(key, JSON.stringify({ attempts: attempts + 1, last: now }), { expirationTtl: LOGIN_WINDOW });
+    return { allowed: true, attempts: attempts + 1, retryAfter: 0 };
   } catch (error) {
     console.error('login rate limit failed', error);
-    return true;
+    return { allowed: true, attempts: 0, retryAfter: 0 };
   }
+}
+
+async function clearLoginAttempts(env, request, slug) {
+  if (!env.PAGES) return;
+  try {
+    await env.PAGES.delete(loginKey(request, slug));
+  } catch (error) {
+    console.error('login rate limit reset failed', error);
+  }
+}
+
+function loginKey(request, slug) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  return `rl:${slug}:${ip}`;
+}
+
+function loginDelay(attempts) {
+  if (attempts < 2) return 0;
+  return Math.min(60, 2 ** (attempts - 1));
+}
+
+function retryMessage(seconds) {
+  if (seconds >= 60) {
+    const minutes = Math.ceil(seconds / 60);
+    return `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+  }
+  return `Too many attempts. Try again in ${seconds} second${seconds === 1 ? '' : 's'}.`;
 }
 
 async function allowPasskey(env, request, slug) {
@@ -340,7 +384,9 @@ async function handlePasskeyEnrollVerify(request, env, url, slug, meta) {
 
   const info = verification.registrationInfo;
   const credential = info.credential;
-  const passkeys = [...(meta.passkeys || [])];
+  const latest = await getPage(env, slug);
+  if (!latest) return jsonError(404, 'Not found');
+  const passkeys = [...(latest.passkeys || [])];
   if (passkeys.some((passkey) => passkey.id === credential.id)) return jsonError(409, 'This passkey is already registered');
   const now = new Date().toISOString();
   passkeys.push({
@@ -354,7 +400,7 @@ async function handlePasskeyEnrollVerify(request, env, url, slug, meta) {
     backedUp: info.credentialBackedUp,
   });
 
-  const updated = { ...meta, passkeys, sessionId: newSessionId(), updatedAt: now };
+  const updated = { ...latest, passkeys, sessionId: newSessionId(), updatedAt: now };
   await putPage(env, updated);
   await deleteTemporary(env, `enroll:${token}`);
 
@@ -421,10 +467,16 @@ async function handlePasskeyVerify(request, env, url, slug, meta) {
   }
   if (!verification.verified) return jsonError(400, 'Passkey could not be verified');
 
+  const latest = await getPage(env, slug);
+  if (!latest) return jsonError(404, 'Not found');
+  if (!(latest.passkeys || []).some((candidate) => candidate.id === passkey.id)) {
+    return jsonError(400, 'Passkey is not registered for this page');
+  }
+
   const now = new Date().toISOString();
   const updated = {
-    ...meta,
-    passkeys: meta.passkeys.map((candidate) => candidate.id === passkey.id
+    ...latest,
+    passkeys: latest.passkeys.map((candidate) => candidate.id === passkey.id
       ? { ...candidate, counter: verification.authenticationInfo.newCounter, lastUsedAt: now }
       : candidate),
   };
@@ -711,7 +763,7 @@ async function updatePage(request, env, slug) {
     } else if (typeof body.password !== 'string') {
       return jsonError(400, 'password must be a string or null');
     } else {
-      if (body.password.length < 8) return jsonError(400, 'password must be at least 8 characters');
+      if (body.password.length < 4) return jsonError(400, 'password must be at least 4 characters');
       if (body.password.length > 256) return jsonError(400, 'password must be at most 256 characters');
       password = await hashPassword(body.password, kdfIterations(env.PAGES_KDF_ITERATIONS));
     }

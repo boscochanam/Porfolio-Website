@@ -172,6 +172,31 @@ test('unlisted pages stay out of the listing but remain reachable', async () => 
   assert.doesNotMatch(await response.text(), /Quiet page/);
 });
 
+test('four-digit PINs work with staggered retries', async () => {
+  const env = makeEnv();
+  await putPage(env, 'pin', { title: 'PIN page', password: '1738' });
+  await upload(env, 'pin', 'index.html', '<p>pin</p>');
+
+  let response = await login(env, 'pin', '0000');
+  assert.equal(response.status, 401);
+  response = await login(env, 'pin', '0000');
+  assert.equal(response.status, 401);
+
+  response = await login(env, 'pin', '1738');
+  assert.equal(response.status, 429);
+  assert.match(response.headers.get('retry-after'), /^\d+$/);
+
+  await new Promise((resolve) => setTimeout(resolve, 2100));
+  const success = await login(env, 'pin', '1738');
+  assert.equal(success.status, 303);
+  const cookie = getCookie(success, 'pages_pin');
+  assert.ok(cookie);
+
+  response = await call(env, '/p/pin/', { headers: { accept: 'text/html', cookie } });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /pin/);
+});
+
 test('invalid uploads and deletions', async () => {
   const env = makeEnv();
   await putPage(env, 'mscs', { title: 'MSCS' });
@@ -250,7 +275,7 @@ test('pagination, conditional requests, and setup failures', async () => {
   response = await callAdmin(env, '/api/pages/short-pass', {
     method: 'PUT',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ title: 'Short password', password: 'short' }),
+    body: JSON.stringify({ title: 'Short password', password: 'abc' }),
   });
   assert.equal(response.status, 400);
 });

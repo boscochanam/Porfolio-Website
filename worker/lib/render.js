@@ -37,10 +37,16 @@ export function renderCards(pages) {
     const slug = escapeHtml(page.slug);
     const title = escapeHtml(page.title || page.slug);
     const description = escapeHtml(page.description || 'Published from my machine.');
-    const label = page.password
-      ? (page.expiresAt ? 'Password · temporary' : 'Password')
+    const locked = Boolean(page.password || page.passkeys?.length);
+    const access = page.password && page.passkeys?.length
+      ? 'Password + Face ID'
+      : page.password
+        ? 'Password'
+        : 'Face ID';
+    const label = locked
+      ? (page.expiresAt ? `${access} · temporary` : access)
       : (page.expiresAt ? 'Temporary' : escapeHtml(page.label || 'Hosted'));
-    const lock = page.password ? lockSvg('pg-lock') : '';
+    const lock = locked ? lockSvg('pg-lock') : '';
     const updated = escapeHtml(page.updatedAt || '');
     const month = escapeHtml(formatMonth(page.updatedAt));
     return `<li>

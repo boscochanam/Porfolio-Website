@@ -122,7 +122,7 @@ curl -X PUT https://boscochanam.com/api/pages/mscs/file/index.html \
   --data-binary @dashboard.html
 ```
 
-Passwords are stored as PBKDF2-SHA256 hashes with a per-page salt. A correct password sets a signed, `HttpOnly`, `SameSite=Lax` session cookie scoped to `/p/<slug>/` for 7 days; changing or removing the password invalidates existing sessions. Login is limited to 8 attempts per IP per 15 minutes. Visit `/p/<slug>/__logout` to clear a session. Password protection is access control, not encryption: hosted pages share the portfolio origin, so only publish HTML you trust, and remember that anything in KV is readable by the account.
+Passwords must be at least 4 characters — a 4-digit PIN such as `1738` is allowed but weak, so use a long unique password for anything sensitive. Passwords are stored as PBKDF2-SHA256 hashes with a per-page salt. A correct password sets a signed, `HttpOnly`, `SameSite=Lax` session cookie scoped to `/p/<slug>/` for 7 days; changing or removing the password invalidates existing sessions. Repeated failures wait 2s, 4s, 8s, 16s, 32s and 60s between tries, with a hard cap of 8 attempts per IP per 15 minutes. Visit `/p/<slug>/__logout` to clear a session. Password protection is access control, not encryption: hosted pages share the portfolio origin, so only publish HTML you trust, and remember that anything in KV is readable by the account.
 
 **Face ID / passkeys.** A page can also use a WebAuthn platform passkey — Face ID on iPhone, Touch ID on a Mac, Windows Hello, or a security key. Register one with:
 

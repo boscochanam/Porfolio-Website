@@ -24,7 +24,7 @@ src/
   scripts/sky/            night-sky engine, scenes and palettes
   scripts/                ruler, slider, nav, cubing, ascii (404)
   styles/                 global.css, ruler.css, cubing.css, fonts.css
-worker/                   hosted-pages API, password auth, /p/ routes and /pages/ listing injection
+worker/                   hosted-pages API, password and passkey auth, /p/ routes and /pages/ listing injection
 tools/                    publish/list/delete hosted pages; one-time Cloudflare setup
 tests/                    node:test coverage for the pages worker
 public/brands/            organisation icons (Bharat Forge, Symbiosis, Nous, All India Radio, Flipkart)
@@ -84,6 +84,9 @@ The CLI uploads assets first and `index.html` last, then removes files that are 
 npm run publish -- list
 npm run publish -- password mscs --password 'new password'
 npm run publish -- password mscs --public
+npm run publish -- passkey mscs --name "iPhone"
+npm run publish -- passkeys mscs
+npm run publish -- passkey-remove mscs <id>
 npm run publish -- delete mscs
 ```
 
@@ -100,6 +103,9 @@ Use relative URLs in a published site (`assets/app.css`, not `/assets/app.css`) 
 | `GET` | `/api/admin/pages` | All pages, including unlisted |
 | `GET` | `/api/admin/pages/<slug>` | One page, including unlisted |
 | `GET` | `/api/admin/pages/<slug>/files` | Uploaded file list |
+| `GET` | `/api/admin/pages/<slug>/passkeys` | Registered passkeys |
+| `POST` | `/api/pages/<slug>/passkeys/enroll` | Create a one-time passkey enrolment link |
+| `DELETE` | `/api/pages/<slug>/passkeys/<id>` | Remove a passkey |
 | `DELETE` | `/api/pages/<slug>/file/<path>` | Remove one file |
 | `DELETE` | `/api/pages/<slug>` | Remove the page and all its files |
 
@@ -117,6 +123,16 @@ curl -X PUT https://boscochanam.com/api/pages/mscs/file/index.html \
 ```
 
 Passwords are stored as PBKDF2-SHA256 hashes with a per-page salt. A correct password sets a signed, `HttpOnly`, `SameSite=Lax` session cookie scoped to `/p/<slug>/` for 7 days; changing or removing the password invalidates existing sessions. Login is limited to 8 attempts per IP per 15 minutes. Visit `/p/<slug>/__logout` to clear a session. Password protection is access control, not encryption: hosted pages share the portfolio origin, so only publish HTML you trust, and remember that anything in KV is readable by the account.
+
+**Face ID / passkeys.** A page can also use a WebAuthn platform passkey — Face ID on iPhone, Touch ID on a Mac, Windows Hello, or a security key. Register one with:
+
+```sh
+npm run publish -- passkey mscs --name "iPhone"
+```
+
+That prints a one-time link. Open it in Safari on the device (in-app browsers may not expose passkeys), tap **Add Face ID / passkey**, and approve. The page’s login screen then shows **Use Face ID / passkey** alongside the password; either method sets the same session. Passkeys are verified server-side with `@simplewebauthn/server`, require user verification, and only the public key is stored. Removing a passkey or changing the password logs out existing sessions, and removing the last passkey from a page with no password is refused so the page cannot accidentally become public.
+
+Passkeys are bound to the site’s domain, so a passkey registered on the Tailscale demo URL will not work on `boscochanam.com` — enrol again after deploying. Production derives the relying party and origin from the request; behind a proxy such as Tailscale Serve, set `PAGES_RP_ID` and `PAGES_ORIGIN` (for the demo: `claw.tail57bebd.ts.net` and `https://claw.tail57bebd.ts.net:8461`). The enrolment link expires after 15 minutes and works once.
 
 Storage is Workers KV, so a single file is capped at 25 MB (the CLI caps uploads at 20 MB), and edits can take up to a minute to appear at other edge locations. Pages with a lifetime are hidden as soon as `expiresAt` passes, and an hourly Cron Trigger removes their metadata and files. For local work, copy `.dev.vars.example` to `.dev.vars` and run `npm run dev:worker`; plain `npm run dev` is the Astro-only server and does not include `/api/` or `/p/`. Run `npm test` for the Worker tests. After changing Worker code, `npm run deploy` ships it.
 

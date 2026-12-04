@@ -6,14 +6,14 @@ import path from 'node:path';
 import { contentTypeFor, isValidSlug } from '../worker/lib/content.js';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const VALUE_OPTIONS = new Set(['slug', 'title', 'description', 'label', 'password', 'url', 'token', 'ttl']);
+const VALUE_OPTIONS = new Set(['slug', 'title', 'description', 'label', 'password', 'url', 'token', 'ttl', 'name', 'public-url', 'id']);
 const BOOLEAN_OPTIONS = new Set(['public', 'unlisted', 'listed', 'no-prune', 'dry-run', 'json', 'help', 'persistent']);
 
 const args = process.argv.slice(2);
 if (!args.length || args[0] === '-h' || args[0] === '--help' || args[0] === 'help') usage();
 
 let command = 'publish';
-if (['list', 'delete', 'password'].includes(args[0])) command = args.shift();
+if (['list', 'delete', 'password', 'passkey', 'passkeys', 'passkey-remove'].includes(args[0])) command = args.shift();
 const opts = parseOptions(args);
 if (opts['no-prune']) opts.prune = false;
 if (opts.persistent && opts.ttl === undefined) opts.ttl = '0';
@@ -27,6 +27,9 @@ try {
   if (command === 'list') await listPagesCommand();
   else if (command === 'delete') await deleteCommand();
   else if (command === 'password') await passwordCommand();
+  else if (command === 'passkey') await passkeyCommand();
+  else if (command === 'passkeys') await passkeysCommand();
+  else if (command === 'passkey-remove') await passkeyRemoveCommand();
   else await publishCommand();
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
@@ -134,6 +137,44 @@ async function passwordCommand() {
   console.log(`${slug}: ${result.page.protected ? 'password protected' : 'public'}${result.page.expiresAt ? `, expires ${formatExpiry(result.page.expiresAt)}` : ', permanent'}.`);
 }
 
+async function passkeyCommand() {
+  requireToken();
+  const slug = requireSlug(opts._[0] || opts.slug);
+  const name = opts.name !== undefined ? String(opts.name).slice(0, 40) : 'Passkey';
+  const data = await request(`/api/pages/${slug}/passkeys/enroll`, {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+    headers: { 'content-type': 'application/json' },
+  });
+  const url = `${config.publicUrl}${data.path}`;
+  console.log(`Open this on the device you want to use (expires ${formatExpiry(data.expiresAt)}):\n`);
+  console.log(`  ${url}\n`);
+  console.log('The link is single-use and lets anyone holding it add a passkey for this page. Keep it private.');
+}
+
+async function passkeysCommand() {
+  requireToken();
+  const slug = requireSlug(opts._[0] || opts.slug);
+  const data = await request(`/api/admin/pages/${slug}/passkeys`);
+  if (!data.passkeys.length) {
+    console.log('No passkeys.');
+    return;
+  }
+  console.log('NAME                 CREATED     LAST USED   ID');
+  for (const passkey of data.passkeys) {
+    console.log(`${String(passkey.name || 'Passkey').slice(0, 20).padEnd(20)} ${String(passkey.createdAt || '').slice(0, 10)}  ${String(passkey.lastUsedAt || '-').slice(0, 10).padEnd(10)}  ${passkey.id}`);
+  }
+}
+
+async function passkeyRemoveCommand() {
+  requireToken();
+  const slug = requireSlug(opts._[0] || opts.slug);
+  const id = opts._[1] || opts.id;
+  if (!id) fail('Pass a passkey id (see `npm run publish -- passkeys <slug>`).');
+  await request(`/api/pages/${slug}/passkeys/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  console.log(`Removed passkey ${id} from ${slug}. Existing sessions for the page were logged out.`);
+}
+
 async function getAdminPage(slug, { missingOk = false } = {}) {
   try {
     const data = await request(`/api/admin/pages/${slug}`);
@@ -206,7 +247,8 @@ function printPages(pages, { json = false } = {}) {
   console.log('SLUG                     TITLE                                UPDATED     ACCESS');
   for (const page of pages) {
     const expiry = page.expiresAt ? `, expires ${formatExpiry(page.expiresAt)}` : '';
-    const access = `${page.protected ? 'password' : 'public'}${page.listed === false ? ', unlisted' : ''}${expiry}`;
+    const passkeys = page.passkeyCount ? `, ${page.passkeyCount} passkey${page.passkeyCount === 1 ? '' : 's'}` : '';
+    const access = `${page.protected ? 'password' : 'public'}${page.listed === false ? ', unlisted' : ''}${passkeys}${expiry}`;
     console.log(`${String(page.slug).padEnd(24)} ${String(page.title).slice(0, 36).padEnd(36)} ${String(page.updatedAt || '').slice(0, 10)}  ${access}`);
   }
 }
@@ -261,7 +303,8 @@ function loadConfig(options = {}) {
   const envToken = process.env.PAGES_API_TOKEN;
   const url = String(options.url || envUrl || readIfExists(path.join(directory, 'url')) || 'https://boscochanam.com').trim().replace(/\/+$/, '');
   const token = String(options.token || envToken || readIfExists(path.join(directory, 'token')) || '').trim();
-  return { url, token };
+  const publicUrl = String(options['public-url'] || process.env.PAGES_PUBLIC_URL || url).trim().replace(/\/+$/, '');
+  return { url, token, publicUrl };
 }
 
 function readIfExists(file) {
@@ -312,6 +355,9 @@ function usage() {
                      [--password "secret" | --public] [--unlisted | --listed]
                      [--ttl 1h | --persistent] [--label "Hosted"] [--no-prune] [--dry-run]
   npm run publish -- password <slug> [--password "secret" | --public] [--ttl 1h | --persistent]
+  npm run publish -- passkey <slug> [--name "iPhone"]
+  npm run publish -- passkeys <slug>
+  npm run publish -- passkey-remove <slug> <id>
   npm run publish -- list [--slug <slug>] [--json]
   npm run publish -- delete <slug>
 
@@ -319,9 +365,14 @@ Lifetime:
   --ttl accepts 1h, 90m, 7d, 3600 (seconds), or 0/--persistent for no expiry.
   Pages with a lifetime disappear from /pages/ and return 404 after it passes.
 
+Passkeys:
+  passkey prints a one-time link; open it on the iPhone/Mac and approve with Face ID.
+  Use --public-url when the API URL is local but the link should use a public origin.
+
 Config:
-  PAGES_API_URL    default https://boscochanam.com
-  PAGES_API_TOKEN  read from ~/.config/bosco-pages/token after setup
+  PAGES_API_URL     default https://boscochanam.com
+  PAGES_API_TOKEN   read from ~/.config/bosco-pages/token after setup
+  PAGES_PUBLIC_URL  origin used in enrolment links (defaults to PAGES_API_URL)
 `);
   process.exit(0);
 }

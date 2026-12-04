@@ -1,3 +1,9 @@
 # Local Worker secrets for `npm run dev:worker`. Copy to `.dev.vars`; never commit it.
 PAGES_API_TOKEN=dev-token-change-me
 PAGES_SESSION_SECRET=dev-session-secret-change-me
+
+# WebAuthn/Face ID. Leave these unset in production; the request host and origin
+# are used. Set them when the public origin differs from the Worker's local URL,
+# e.g. behind Tailscale Serve.
+# PAGES_RP_ID=claw.tail57bebd.ts.net
+# PAGES_ORIGIN=https://claw.tail57bebd.ts.net:8461

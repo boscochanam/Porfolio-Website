@@ -4,6 +4,14 @@ export function cookieName(slug) {
   return `pages_${slug.replace(/-/g, '_')}`;
 }
 
+export function randomToken(bytes = 24) {
+  return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+
+export function newSessionId() {
+  return randomToken(16);
+}
+
 export async function signSession(secret, slug, authId, expiresAt) {
   const signature = await hmac(secret, `${slug}:${authId}:${expiresAt}`);
   return `${expiresAt}.${bytesToBase64Url(signature)}`;

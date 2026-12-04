@@ -317,6 +317,94 @@ test('scheduled cleanup removes expired pages and files', async () => {
   assert.equal(env.PAGES.data.has('file:gone:index.html'), false);
 });
 
+test('passkey enrolment and login options', async () => {
+  const env = makeEnv();
+  env.PAGES_RP_ID = 'example.com';
+  env.PAGES_ORIGIN = 'https://example.com';
+  await putPage(env, 'keyed', { title: 'Keyed page' });
+
+  let response = await callAdmin(env, '/api/pages/keyed/passkeys/enroll', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'iPhone' }),
+  });
+  assert.equal(response.status, 200);
+  const enrollment = await response.json();
+  assert.ok(enrollment.token);
+  assert.match(enrollment.path, /__passkey\/enroll\?token=/);
+
+  response = await call(env, `/p/keyed/__passkey/enroll?token=${enrollment.token}`);
+  assert.equal(response.status, 200);
+  const enrollmentHtml = await response.text();
+  assert.match(enrollmentHtml, /Add Face ID/);
+  assert.match(enrollmentHtml, /data-passkey-enroll/);
+
+  response = await call(env, '/p/keyed/__passkey/enroll/options', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: enrollment.token }),
+  });
+  assert.equal(response.status, 200);
+  const registration = await response.json();
+  assert.equal(registration.options.rp.id, 'example.com');
+  assert.ok(registration.options.challenge);
+  assert.equal(registration.options.authenticatorSelection.userVerification, 'required');
+  assert.equal((registration.options.excludeCredentials || []).length, 0);
+
+  await seedPage(env, 'keyed', {
+    title: 'Keyed page',
+    passkeys: [{ id: 'ZmFrZS1wYXNza2V5', publicKey: 'AA', counter: 0, transports: [], name: 'Fake', createdAt: new Date().toISOString() }],
+    sessionId: 'session-for-tests',
+  });
+  await upload(env, 'keyed', 'index.html', '<p>keyed</p>');
+
+  response = await call(env, '/p/keyed/', { headers: { accept: 'text/html' } });
+  assert.equal(response.status, 302);
+  response = await call(env, '/p/keyed/__auth', { headers: { accept: 'text/html' } });
+  assert.equal(response.status, 200);
+  const loginHtml = await response.text();
+  assert.match(loginHtml, /Use Face ID/);
+  assert.doesNotMatch(loginHtml, /name="password"/);
+
+  response = await call(env, '/p/keyed/__passkey/options', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(response.status, 200);
+  const authentication = await response.json();
+  assert.equal(authentication.options.rpId, 'example.com');
+  assert.equal(authentication.options.allowCredentials[0].id, 'ZmFrZS1wYXNza2V5');
+  assert.equal(authentication.options.userVerification, 'required');
+
+  response = await call(env, '/p/keyed/__passkey/verify', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ challengeId: 'missing', response: { id: 'ZmFrZS1wYXNza2V5' } }),
+  });
+  assert.equal(response.status, 400);
+
+  response = await callAdmin(env, '/api/admin/pages/keyed/passkeys');
+  assert.equal(response.status, 200);
+  const passkeys = await response.json();
+  assert.equal(passkeys.passkeys.length, 1);
+  assert.equal(passkeys.passkeys[0].name, 'Fake');
+
+  response = await callAdmin(env, '/api/pages/keyed/passkeys/ZmFrZS1wYXNza2V5', { method: 'DELETE' });
+  assert.equal(response.status, 409);
+
+  await putPage(env, 'keyed', { password: 'correct horse battery' });
+  response = await callAdmin(env, '/api/pages/keyed/passkeys/ZmFrZS1wYXNza2V5', { method: 'DELETE' });
+  assert.equal(response.status, 200);
+  response = await call(env, '/p/keyed/', { headers: { accept: 'text/html' } });
+  assert.equal(response.status, 302);
+
+  await putPage(env, 'keyed', { password: null });
+  response = await call(env, '/p/keyed/', { headers: { accept: 'text/html' } });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /keyed/);
+});
+
 function makeEnv() {
   return {
     PAGES: new MemoryKV(),
@@ -349,6 +437,10 @@ async function putPage(env, slug, body) {
   });
   assert.equal(response.status, 200);
   return (await response.json()).page;
+}
+
+async function seedPage(env, slug, meta) {
+  await env.PAGES.put(`page:${slug}`, JSON.stringify({ slug, listed: true, ...meta }));
 }
 
 async function upload(env, slug, path, body) {

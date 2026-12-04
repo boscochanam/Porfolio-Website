@@ -91,6 +91,21 @@ export async function deletePage(env, slug) {
   await kv(env).delete(metaKey(slug));
 }
 
+export async function putTemporary(env, key, value, ttlSeconds) {
+  await kv(env).put(`tmp:${key}`, JSON.stringify(value), { expirationTtl: ttlSeconds });
+}
+
+export async function getTemporary(env, key) {
+  const value = await kv(env).get(`tmp:${key}`, { type: 'json' });
+  if (!value) return null;
+  if (value.expiresAt && Date.parse(value.expiresAt) <= Date.now()) return null;
+  return value;
+}
+
+export async function deleteTemporary(env, key) {
+  await kv(env).delete(`tmp:${key}`);
+}
+
 async function listKeys(env, prefix) {
   const keys = [];
   let cursor;

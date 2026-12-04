@@ -16,5 +16,8 @@
 ## Fonts
 - **Inter** and **Source Serif 4** (`public/fonts/`, subset): SIL Open Font License 1.1.
 
+## Software
+- **SimpleWebAuthn** (`@simplewebauthn/server`, passkey verification): MIT License, https://simplewebauthn.dev. Copyright (c) 2020 Matthew Miller.
+
 ## Data
 - **Natural Earth** 110m land (`src/scripts/sky/land.ts`): public domain.

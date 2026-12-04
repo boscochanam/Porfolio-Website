@@ -13,6 +13,7 @@ const PAPER_PATHS = [
 ];
 
 const LOCK_PATH = '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
+const FACE_ID_PATH = '<path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v.01"/><path d="M15 10v.01"/><path d="M9.5 14.5a3.5 3.5 0 0 0 5 0"/>';
 
 export function injectHostedPages(html, pages) {
   const start = html.indexOf(HOSTED_START);
@@ -55,21 +56,48 @@ export function renderCards(pages) {
   }).join('');
 }
 
-export function renderLogin({ slug, title, next, error = '' }) {
+export function renderLogin({ slug, title, next, error = '', hasPassword = true, hasPasskeys = false }) {
   const action = `/p/${escapeHtml(slug)}/__auth`;
+  const nextValue = escapeHtml(next || `/p/${slug}/`);
+  const passkeyBlock = hasPasskeys ? `<div class="passkey-wrap" data-passkey data-options-url="/p/${slug}/__passkey/options" data-verify-url="/p/${slug}/__passkey/verify" data-default-url="/p/${slug}/" data-next="${nextValue}">
+  <button type="button" class="passkey" data-passkey-button>${faceIdSvg('passkey-ic')}Use Face ID / passkey</button>
+  <p class="passkey-status" data-passkey-status role="status"></p>
+</div>` : '';
+  const passwordBlock = hasPassword ? `<form method="post" action="${action}">
+  <input type="hidden" name="next" value="${nextValue}">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required ${hasPasskeys ? '' : 'autofocus'}>
+  <button type="submit">Unlock page</button>
+</form>` : '';
+  const separator = hasPasskeys && hasPassword ? '<p class="or"><span>or use your password</span></p>' : '';
+  const lede = hasPasskeys && !hasPassword
+    ? 'Use Face ID or your device passcode to open this page.'
+    : hasPasskeys
+      ? 'Use Face ID / passkey, or enter the password.'
+      : 'Enter the password to open this page.';
   const body = `<div class="mark" aria-hidden="true">${lockSvg('mark-ic')}</div>
 <p class="eyebrow">Protected page</p>
 <h1>${escapeHtml(title || slug)}</h1>
-<p class="lede">Enter the password to open this page.</p>
-<form method="post" action="${action}">
-  <input type="hidden" name="next" value="${escapeHtml(next || `/p/${slug}/`)}">
-  <label for="password">Password</label>
-  <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
-  ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
-  <button type="submit">Unlock page</button>
-</form>
+<p class="lede">${lede}</p>
+${passkeyBlock}
+${separator}
+${passwordBlock}
+${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
 <p class="back"><a href="/pages/">All pages</a></p>`;
-  return shell({ title: `Protected · ${title || slug} · ${SITE_NAME}`, body });
+  return shell({ title: `Protected · ${title || slug} · ${SITE_NAME}`, body, script: hasPasskeys ? PASSKEY_AUTH_SCRIPT : '' });
+}
+
+export function renderPasskeyEnroll({ slug, title, token, name }) {
+  const body = `<div class="mark" aria-hidden="true">${faceIdSvg('mark-ic')}</div>
+<p class="eyebrow">Add a passkey</p>
+<h1>${escapeHtml(title || slug)}</h1>
+<p class="lede">Register this device for <strong>${escapeHtml(name || 'Passkey')}</strong>. Face ID or your device passcode will be used; biometric data never leaves the device.</p>
+<div data-passkey-enroll data-token="${escapeHtml(token)}" data-options-url="/p/${slug}/__passkey/enroll/options" data-verify-url="/p/${slug}/__passkey/enroll/verify" data-page-url="/p/${slug}/">
+  <button type="button" class="passkey" data-passkey-enroll-button>${faceIdSvg('passkey-ic')}Add Face ID / passkey</button>
+  <p class="passkey-status" data-passkey-status role="status"></p>
+</div>
+<p class="back"><a href="/pages/">All pages</a></p>`;
+  return shell({ title: `Add passkey · ${title || slug} · ${SITE_NAME}`, body, script: PASSKEY_ENROLL_SCRIPT });
 }
 
 export function renderNotFound() {
@@ -90,11 +118,168 @@ export function renderError(title, message) {
   return shell({ title: `${title} · ${SITE_NAME}`, body });
 }
 
+const PASSKEY_HELPERS = `
+  const b64ToBytes = (value) => {
+    const base64 = String(value).replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  };
+  const bytesToB64 = (value) => {
+    const bytes = new Uint8Array(value);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+  };
+`;
+
+const PASSKEY_AUTH_SCRIPT = `
+(() => {
+  const root = document.querySelector('[data-passkey]');
+  if (!root) return;
+  const button = root.querySelector('[data-passkey-button]');
+  const status = root.querySelector('[data-passkey-status]');
+  const optionsUrl = root.dataset.optionsUrl;
+  const verifyUrl = root.dataset.verifyUrl;
+  const defaultUrl = root.dataset.defaultUrl;
+  const next = root.dataset.next || defaultUrl;
+${PASSKEY_HELPERS}
+  button.addEventListener('click', async () => {
+    status.textContent = '';
+    if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.get) {
+      status.textContent = 'Passkeys are not supported in this browser. Use the password.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Waiting for Face ID…';
+    try {
+      const optionsResponse = await fetch(optionsUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      const data = await optionsResponse.json();
+      if (!optionsResponse.ok) throw new Error(data.error || 'Could not start passkey login.');
+      const publicKey = Object.assign({}, data.options, {
+        challenge: b64ToBytes(data.options.challenge),
+        allowCredentials: (data.options.allowCredentials || []).map((credential) => Object.assign({}, credential, {
+          id: b64ToBytes(credential.id),
+        })),
+      });
+      const credential = await navigator.credentials.get({ publicKey });
+      const response = {
+        id: credential.id,
+        rawId: bytesToB64(credential.rawId),
+        type: credential.type,
+        clientExtensionResults: credential.getClientExtensionResults(),
+        response: {
+          clientDataJSON: bytesToB64(credential.response.clientDataJSON),
+          authenticatorData: bytesToB64(credential.response.authenticatorData),
+          signature: bytesToB64(credential.response.signature),
+        },
+      };
+      if (credential.authenticatorAttachment) response.authenticatorAttachment = credential.authenticatorAttachment;
+      if (credential.response.userHandle) response.response.userHandle = bytesToB64(credential.response.userHandle);
+      const verifyResponse = await fetch(verifyUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ challengeId: data.challengeId, response, next }),
+      });
+      const result = await verifyResponse.json();
+      if (!verifyResponse.ok || !result.ok) throw new Error(result.error || 'Passkey was not accepted.');
+      status.textContent = 'Verified. Opening…';
+      window.location.href = result.redirect || defaultUrl;
+    } catch (error) {
+      status.textContent = error && error.name === 'NotAllowedError'
+        ? 'Cancelled or timed out.'
+        : (error && error.message ? error.message : 'Could not verify.');
+      button.disabled = false;
+    }
+  });
+})();
+`;
+
+const PASSKEY_ENROLL_SCRIPT = `
+(() => {
+  const root = document.querySelector('[data-passkey-enroll]');
+  if (!root) return;
+  const button = root.querySelector('[data-passkey-enroll-button]');
+  const status = root.querySelector('[data-passkey-status]');
+  const token = root.dataset.token;
+  const optionsUrl = root.dataset.optionsUrl;
+  const verifyUrl = root.dataset.verifyUrl;
+  const pageUrl = root.dataset.pageUrl;
+${PASSKEY_HELPERS}
+  button.addEventListener('click', async () => {
+    status.textContent = '';
+    if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+      status.textContent = 'Passkeys are not supported in this browser. Try Safari on iPhone or a recent browser.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Waiting for Face ID…';
+    try {
+      const optionsResponse = await fetch(optionsUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const data = await optionsResponse.json();
+      if (!optionsResponse.ok) throw new Error(data.error || 'Could not start passkey registration.');
+      const publicKey = Object.assign({}, data.options, {
+        challenge: b64ToBytes(data.options.challenge),
+        user: Object.assign({}, data.options.user, { id: b64ToBytes(data.options.user.id) }),
+        excludeCredentials: (data.options.excludeCredentials || []).map((credential) => Object.assign({}, credential, {
+          id: b64ToBytes(credential.id),
+        })),
+      });
+      const credential = await navigator.credentials.create({ publicKey });
+      const transports = typeof credential.response.getTransports === 'function'
+        ? credential.response.getTransports()
+        : [];
+      const response = {
+        id: credential.id,
+        rawId: bytesToB64(credential.rawId),
+        type: credential.type,
+        clientExtensionResults: credential.getClientExtensionResults(),
+        response: {
+          clientDataJSON: bytesToB64(credential.response.clientDataJSON),
+          attestationObject: bytesToB64(credential.response.attestationObject),
+          transports,
+        },
+      };
+      if (credential.authenticatorAttachment) response.authenticatorAttachment = credential.authenticatorAttachment;
+      const verifyResponse = await fetch(verifyUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, challengeId: data.challengeId, response }),
+      });
+      const result = await verifyResponse.json();
+      if (!verifyResponse.ok || !result.ok) throw new Error(result.error || 'Passkey was not accepted.');
+      button.hidden = true;
+      status.textContent = 'Passkey added. Opening the page…';
+      window.location.href = result.redirect || pageUrl;
+    } catch (error) {
+      status.textContent = error && error.name === 'NotAllowedError'
+        ? 'Cancelled or timed out.'
+        : (error && error.message ? error.message : 'Could not add the passkey.');
+      button.disabled = false;
+    }
+  });
+})();
+`;
+
 function lockSvg(className) {
   return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LOCK_PATH}</svg>`;
 }
 
-function shell({ title, body }) {
+function faceIdSvg(className) {
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FACE_ID_PATH}</svg>`;
+}
+
+function shell({ title, body, script = '' }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -127,6 +312,12 @@ input[type=password]:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(208
 button{margin-top:4px;width:100%;border:0;border-radius:8px;background:var(--ink);color:var(--paper);font:600 16px/1 "Inter",system-ui,sans-serif;padding:14px 16px;cursor:pointer;box-shadow:inset 0 -3px 0 var(--red)}
 button:hover{background:#fff}
 button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.passkey{display:flex;align-items:center;justify-content:center;gap:9px;margin:0}
+.passkey-ic{width:18px;height:18px;flex:none}
+.passkey-status{min-height:20px;margin:8px 0 0;color:var(--red-text);font:500 13px/1.45 "Inter",system-ui,sans-serif;text-align:center}
+.or{display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted);font:500 11px/1 "Inter",system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase}
+.or::before,.or::after{content:"";height:1px;flex:1;background:var(--line)}
+.or span{white-space:nowrap}
 .error{margin:4px 0 0;color:var(--red-text);font:500 14px/1.45 "Inter",system-ui,sans-serif}
 .back{margin:22px 0 0;font:500 14px/1.4 "Inter",system-ui,sans-serif}
 .back a{color:var(--muted);text-decoration-color:var(--red);text-underline-offset:3px}
@@ -141,6 +332,7 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 ${body}
 </section>
 </main>
+${script ? `<script>${script}</script>` : ''}
 </body>
 </html>`;
 }

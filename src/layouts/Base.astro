@@ -10,9 +10,8 @@ interface Props {
   description?: string;
   ogType?: string;
   noindex?: boolean;
-  sky?: boolean;
 }
-const { title = site.title, description, ogType = 'website', noindex = false, sky = true } = Astro.props;
+const { title = site.title, description, ogType = 'website', noindex = false } = Astro.props;
 const url = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(site.ogImage, Astro.site);
 const metaDescription = description ?? site.description;
@@ -77,7 +76,7 @@ const jsonLd = Astro.url.pathname === '/' && JSON.stringify({
 {jsonLd && <script type="application/ld+json" set:html={jsonLd} />}
 </head>
 <body>
-{sky && <Sky />}
+<Sky />
 <slot />
 </body>
 </html>

@@ -1,53 +1,57 @@
 ---
 import qrcode from 'qrcode-generator';
 import Base from '../layouts/Base.astro';
+import Ruler from '../components/Ruler.astro';
 import Icon from '../components/Icon.astro';
+import Footer from '../components/Footer.astro';
 import { site } from '../data/site';
 import '../styles/resume.css';
 
-const description = `Résumé of ${site.name} — scan the QR code to open the latest PDF.`;
-const pdfUrl = '/resume.pdf';
-const pdfHref = new URL(pdfUrl, Astro.site).href;
+const description = `Résumé of ${site.name} — scan for the latest PDF or the website.`;
+const homeUrl = new URL('/', Astro.site).href;
+const pdfHref = new URL('/resume.pdf', Astro.site).href;
+const homeDisplay = homeUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const pdfDisplay = pdfHref.replace(/^https?:\/\//, '');
 
-const qr = qrcode(0, 'Q');
-qr.addData(pdfHref);
-qr.make();
-// qrcode-generator's margin is in SVG units, not modules: 4 modules of quiet zone.
-const qrSvg = qr.createSvgTag({ cellSize: 5, margin: 20, scalable: true });
+const makeQr = (value: string) => {
+  const qr = qrcode(0, 'Q');
+  qr.addData(value);
+  qr.make();
+  // qrcode-generator's margin is in SVG units, not modules: 4 modules of quiet zone.
+  return qr.createSvgTag({ cellSize: 5, margin: 20, scalable: true });
+};
+
+const pdfQr = makeQr(pdfHref);
+const siteQr = makeQr(homeUrl);
 ---
-<Base title={`Résumé · ${site.name}`} description={description} ogType="profile" sky={false}>
-  <main class="rq">
-    <header class="rq-top">
-      <nav class="rq-switch" aria-label="Résumé or website">
-        <a href="/resume/" aria-current="page">Résumé</a>
-        <a href="/">Website</a>
-      </nav>
-    </header>
-
-    <div class="rq-center">
-      <section class="rq-card" aria-labelledby="rq-name">
-        <div class="rq-copy">
-          <p class="rq-kicker">Résumé · latest PDF</p>
-          <h1 class="rq-name" id="rq-name">{site.name}</h1>
-          <p class="rq-role">{site.role} <span aria-hidden="true">·</span> Pune, India</p>
-          <p class="rq-lede">Scan the code to open my latest résumé. It opens directly as a one-page PDF.</p>
-          <div class="rq-actions">
-            <a class="rq-btn rq-btn-solid" href={pdfUrl} target="_blank" rel="noopener">Open PDF<Icon name="arrow" /></a>
-            <a class="rq-btn" href={pdfUrl} download="Bosco_Chanam_Resume.pdf"><Icon name="download" />Download</a>
-          </div>
-          <p class="rq-url"><a href={pdfUrl}>{pdfDisplay}</a></p>
+<Base title={`Résumé · ${site.name}`} description={description} ogType="profile">
+  <main>
+    <Ruler />
+    <div class="col">
+      <header class="intro prj-intro" id="top">
+        <div class="intro-meta label">
+          <a class="prj-back" href="/"><Icon name="arrow-right" class="ic" />{site.name}</a>
         </div>
+        <h1>Résumé</h1>
+        <p>Scan the PDF for my latest résumé, or the website for everything else.</p>
+      </header>
 
-        <div class="rq-qr">
-          <a class="rq-qr-code" href={pdfUrl} aria-label="QR code — open the résumé PDF" set:html={qrSvg}></a>
-          <p class="rq-qr-cap">Scan to open the PDF</p>
+      <section class="blk">
+        <h2 class="blk-h label" data-ruler="Résumé">Scan</h2>
+        <div class="qr-pair">
+          <a class="qr-item" href="/resume.pdf" aria-label={`Résumé PDF — open ${pdfDisplay}`}>
+            <span class="qr-tile" set:html={pdfQr}></span>
+            <span class="qr-name">Résumé PDF</span>
+            <span class="qr-url">{pdfDisplay}</span>
+          </a>
+          <a class="qr-item" href="/" aria-label={`Website — open ${homeDisplay}`}>
+            <span class="qr-tile" set:html={siteQr}></span>
+            <span class="qr-name">Website</span>
+            <span class="qr-url">{homeDisplay}</span>
+          </a>
         </div>
       </section>
     </div>
-
-    <footer class="rq-foot">
-      <a href="/">Back to boscochanam.com<Icon name="arrow" /></a>
-    </footer>
   </main>
+  <Footer />
 </Base>

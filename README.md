@@ -40,7 +40,7 @@ bench/                    performance benchmark
 | Inline logos in copy | write `[[brand|Label]]` or `[[brand|Label|url]]`; keys live in `src/lib/brands.ts` |
 | Paper and recognition links | add `url` to an item in `src/data/site.ts`; rows without one stay plain |
 | Latest résumé PDF | replace `public/resume.pdf` |
-| Résumé QR page, switch and download links | `src/pages/resume.astro`, `src/styles/resume.css` |
+| Résumé QR page (PDF + website codes) | `src/pages/resume.astro`, `src/styles/resume.css` |
 | Home project rows | `src/content/projects/*.md` (`name`, `short`, `icon`, `home: false` to hide) |
 | Project cards on `/projects/` | same files (`title`, `kind`, `summary`, `outcome`, `stack`, `art`) |
 | Row icon tiles (brand, calendar, paper, cube) | `src/components/Tile.astro` |
@@ -62,7 +62,7 @@ Strings in `site.ts` and project frontmatter may use `**bold**`.
 
 ### Résumé
 
-`/resume/` is a QR share page, linked from the QR icon in the home intro. Its QR code is generated at build time from `site` in `astro.config.mjs` and opens `/resume.pdf` directly — a plain PDF file, not an HTML wrapper. The PDF links back to `boscochanam.com` from its header. The switch at the top goes between the résumé QR page (the default view) and the website; **Open PDF** and **Download** also expose the file. To update the résumé, replace `public/resume.pdf`.
+`/resume/` is a minimal QR page in the normal content column, linked from the QR icon in the home intro. The first code opens `/resume.pdf` — the latest PDF, served directly, not an HTML wrapper — and the second opens the home page. The PDF links back to `boscochanam.com` from its header. Both codes are generated at build time from `site` in `astro.config.mjs`. To update the résumé, replace `public/resume.pdf`.
 
 ### Hosted pages (API-published)
 

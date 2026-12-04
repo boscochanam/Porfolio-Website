@@ -1,5 +1,5 @@
 ---
-interface Props { name: 'github' | 'linkedin' | 'x' | 'youtube' | 'mail' | 'file' | 'arrow' | 'arrow-left' | 'arrow-right' | 'copy' | 'qr' | 'download'; class?: string }
+interface Props { name: 'github' | 'linkedin' | 'x' | 'youtube' | 'mail' | 'file' | 'arrow' | 'arrow-left' | 'arrow-right' | 'copy' | 'qr'; class?: string }
 const { name, class: cls } = Astro.props;
 
 const brand: Record<string, string> = {
@@ -15,7 +15,6 @@ const line: Record<string, string[]> = {
   'arrow-left': ['M19 12H5', 'm12 19-7-7 7-7'],
   'arrow-right': ['M5 12h14', 'm12 5 7 7-7 7'],
   copy: ['M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2', 'M8 8h12v12H8z'],
-  download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5', 'M12 15V3'],
   qr: [
     'M4 4h6v6H4z', 'M6.5 6.5h1v1h-1z',
     'M14 4h6v6h-6z', 'M16.5 6.5h1v1h-1z',

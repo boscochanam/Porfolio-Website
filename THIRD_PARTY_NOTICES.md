@@ -18,6 +18,7 @@
 
 ## Software
 - **SimpleWebAuthn** (`@simplewebauthn/server`, passkey verification): MIT License, https://simplewebauthn.dev. Copyright (c) 2020 Matthew Miller.
+- **qrcode-generator** (`qrcode-generator`, build-time QR SVG on the résumé): MIT License, https://github.com/kazuhikoarase/qrcode-generator. Copyright (c) 2009 Kazuhiko Arase.
 
 ## Data
 - **Natural Earth** 110m land (`src/scripts/sky/land.ts`): public domain.

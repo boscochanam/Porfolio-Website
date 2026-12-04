@@ -14,16 +14,17 @@ npm run preview   # serve dist/
 ```
 src/
   data/site.ts            all home-page copy: intro, experience, education, papers, recognition, tools, links, sky
+  data/resume.ts          résumé summary and skill groups (experience and links come from site.ts)
   data/pages.ts           hosted pages: sheets, reads, recipes, toys (the cubing sheet)
   content/projects/*.md   one file per project: home list fields + /projects/ card fields
   lib/brands.ts           brand marks (Simple Icons paths, site icons in public/brands/)
   lib/rich.ts             **bold** and [[brand|Label|url]] in copy strings
   components/             Intro, Timeline, ProjectList, Recognition, Tools, Footer (home)
                           ProjectsGrid, ProjectArt, PagesList, PagesGrid, Cubing*; Tile, Brand, Icon (shared)
-  pages/                  index, projects/, pages/, pages/cubing/, 404
+  pages/                  index, resume, projects/, pages/, pages/cubing/, 404
   scripts/sky/            night-sky engine, scenes and palettes
   scripts/                ruler, slider, nav, cubing, ascii (404)
-  styles/                 global.css, ruler.css, cubing.css, fonts.css
+  styles/                 global.css, resume.css, ruler.css, cubing.css, fonts.css
 worker/                   hosted-pages API, password and passkey auth, /p/ routes and /pages/ listing injection
 tools/                    publish/list/delete hosted pages; one-time Cloudflare setup
 tests/                    node:test coverage for the pages worker
@@ -39,6 +40,8 @@ bench/                    performance benchmark
 | Intro, timeline, education, papers, awards, tools, links | `src/data/site.ts` |
 | Inline logos in copy | write `[[brand|Label]]` or `[[brand|Label|url]]`; keys live in `src/lib/brands.ts` |
 | Paper and recognition links | add `url` to an item in `src/data/site.ts`; rows without one stay plain |
+| Résumé summary and skills | `src/data/resume.ts` |
+| Résumé layout, QR and print styles | `src/pages/resume.astro`, `src/styles/resume.css` |
 | Home project rows | `src/content/projects/*.md` (`name`, `short`, `icon`, `home: false` to hide) |
 | Project cards on `/projects/` | same files (`title`, `kind`, `summary`, `outcome`, `stack`, `art`) |
 | Row icon tiles (brand, calendar, paper, cube) | `src/components/Tile.astro` |
@@ -57,6 +60,10 @@ Strings in `site.ts` and project frontmatter may use `**bold**`.
 3. It appears as a card on `/pages/` and as a row in the home Pages section, newest first.
 
 `/projects/` lists only the `src/content/projects/*.md` entries, linked ones first.
+
+### Résumé
+
+`/resume/` is a standalone, printable CV, linked from the QR icon in the home intro. Its QR code is generated at build time from `site` in `astro.config.mjs`, so it always opens the home page. The switch at the top goes between the résumé (the default view) and the website; **Print / Save PDF** and the `@media print` styles turn the sheet into a clean A4 document. The résumé takes experience, education, papers, recognition and links from `site.ts`, and projects from `src/content/projects/`.
 
 ### Hosted pages (API-published)
 

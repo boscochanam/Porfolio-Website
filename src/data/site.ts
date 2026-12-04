@@ -45,15 +45,42 @@ export const experience = [
     brand: 'bharatforge',
     span: 'Aug 2024 – Present',
     roles: [
-      { dates: ['Aug 2025', 'Present'], title: 'AI/ML Engineer', meta: 'Full-time · Pune', note: 'Edge computer vision, robotics software and the team’s GPU platform.' },
-      { dates: ['Aug 2024', 'Jul 2025'], title: 'AI/ML Engineer Intern', meta: 'Full-year placement · Pune' },
+      {
+        dates: ['Aug 2025', 'Present'],
+        title: 'AI/ML Engineer',
+        meta: 'Full-time · Pune',
+        note: 'Edge computer vision, robotics software and the team’s GPU platform.',
+        points: [
+          'Built the edge computer-vision system as it moved from prototype to 10+ NVIDIA Jetson stations on the shop floor.',
+          'Primary inventor on the system’s patent; built the vision pipeline and deployed it to edge hardware.',
+          'Own the ROS 2 software platform for a robotic bin-picking cell, and the team’s shared GPU platform.',
+          'Received Bharat Forge’s Excellence Award for AI Innovation.',
+        ],
+      },
+      {
+        dates: ['Aug 2024', 'Jul 2025'],
+        title: 'AI/ML Engineer Intern',
+        meta: 'Full-year placement · Pune',
+        points: [
+          'Built and benchmarked computer-vision models for factory inspection.',
+          'Turned research experiments into deployable edge pipelines on NVIDIA Jetson.',
+        ],
+      },
     ],
   },
   {
     org: 'Symbiosis Centre for Applied AI',
     brand: 'symbiosis',
     span: 'Jul 2023 – Dec 2025',
-    roles: [{ dates: ['Jul 2023', 'Dec 2025'], title: 'Researcher', meta: 'Pune' }],
+    roles: [{
+      dates: ['Jul 2023', 'Dec 2025'],
+      title: 'Researcher',
+      meta: 'Pune',
+      points: [
+        'First author on a hand-drawn schematic-to-netlist paper; the vision pipeline reaches wire-extraction F1 0.973 on a human-verified benchmark.',
+        'Co-authored a benchmarking study of LLMs against domain-specific architectures for text summarization (IJFIS 2025).',
+      ],
+    }],
   },
 ];
 

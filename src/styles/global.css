@@ -190,6 +190,7 @@ a.ik:hover .ext{opacity:1;transform:translate(1.5px,-1.5px)}
 .intro-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .intro-links a{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;color:var(--pearl-dim);text-decoration:none}
 .intro-links a:hover{color:var(--ink)}
+.intro-links a.intro-qr{margin-left:4px;border-left:1px solid var(--line);padding-left:8px;width:44px}
 .intro-links .ic,.intro-links .bm{width:18px;height:18px}
 .intro-links .icon-rank{position:relative;display:inline-flex;width:18px;height:18px}
 .intro-links .rank-badge{position:absolute;right:-2px;bottom:-2px;display:block;width:10px;height:10px;border-radius:50%;background:var(--paper);box-shadow:0 0 0 1.5px var(--paper);line-height:0}

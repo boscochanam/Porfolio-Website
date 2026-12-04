@@ -1,0 +1,87 @@
+export class StorageNotConfiguredError extends Error {
+  constructor() {
+    super('Pages storage is not configured');
+    this.name = 'StorageNotConfiguredError';
+  }
+}
+
+const metaKey = (slug) => `page:${slug}`;
+const fileKey = (slug, path) => `file:${slug}:${path}`;
+const filePrefix = (slug) => `file:${slug}:`;
+
+function kv(env) {
+  if (!env.PAGES) throw new StorageNotConfiguredError();
+  return env.PAGES;
+}
+
+export async function getPage(env, slug) {
+  return (await kv(env).get(metaKey(slug), { type: 'json' })) || null;
+}
+
+export async function putPage(env, meta) {
+  await kv(env).put(metaKey(meta.slug), JSON.stringify(meta));
+}
+
+export async function listPages(env, { includeUnlisted = false } = {}) {
+  const keys = await listKeys(env, 'page:');
+  const pages = [];
+  for (const key of keys) {
+    try {
+      const meta = await kv(env).get(key.name, { type: 'json' });
+      if (!meta) continue;
+      if (!includeUnlisted && meta.listed === false) continue;
+      pages.push(meta);
+    } catch (error) {
+      console.error(`could not read page metadata ${key.name}`, error);
+    }
+  }
+  pages.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') || String(a.title || '').localeCompare(String(b.title || '')));
+  return pages;
+}
+
+export async function putFile(env, slug, path, data, contentType) {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const updatedAt = new Date().toISOString();
+  await kv(env).put(fileKey(slug, path), bytes, {
+    metadata: { contentType, size: bytes.byteLength, updatedAt },
+  });
+  return { path, contentType, size: bytes.byteLength, updatedAt };
+}
+
+export async function getFile(env, slug, path) {
+  const result = await kv(env).getWithMetadata(fileKey(slug, path), { type: 'arrayBuffer' });
+  if (!result || result.value === null || result.value === undefined) return null;
+  return { data: result.value, metadata: result.metadata || {} };
+}
+
+export async function listFiles(env, slug) {
+  const prefix = filePrefix(slug);
+  const keys = await listKeys(env, prefix);
+  return keys
+    .map((key) => ({ path: key.name.slice(prefix.length), ...(key.metadata || {}) }))
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export async function deleteFile(env, slug, path) {
+  await kv(env).delete(fileKey(slug, path));
+}
+
+export async function deletePage(env, slug) {
+  const keys = await listKeys(env, filePrefix(slug));
+  for (let i = 0; i < keys.length; i += 25) {
+    await Promise.all(keys.slice(i, i + 25).map((key) => kv(env).delete(key.name)));
+  }
+  await kv(env).delete(metaKey(slug));
+}
+
+async function listKeys(env, prefix) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await kv(env).list({ prefix, cursor });
+    keys.push(...page.keys);
+    cursor = page.list_complete ? null : page.cursor;
+    if (!page.list_complete && !cursor) break;
+  } while (cursor);
+  return keys;
+}

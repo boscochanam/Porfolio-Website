@@ -6,7 +6,7 @@ import Footer from '../../components/Footer.astro';
 import Icon from '../../components/Icon.astro';
 import { site } from '../../data/site';
 
-const description = 'Pages by Bosco Chanam: cheat sheets, things to read, recipes and small web toys.';
+const description = 'Pages by Bosco Chanam: cheat sheets, things to read, recipes, small web toys and hosted dashboards.';
 ---
 <Base title={`Pages · ${site.name}`} description={description}>
   <main>
@@ -17,12 +17,15 @@ const description = 'Pages by Bosco Chanam: cheat sheets, things to read, recipe
           <a class="prj-back" href="/"><Icon name="arrow-right" class="ic" />{site.name}</a>
         </div>
         <h1>Pages</h1>
-        <p>Cheat sheets, things to read, recipes and small web toys.</p>
+        <p>Cheat sheets, things to read, recipes, small web toys and pages I publish from my machine.</p>
       </header>
       <section class="blk">
         <h2 class="blk-h label" data-ruler="Pages">Newest first</h2>
         <PagesGrid />
       </section>
+      <!-- hosted-pages-start -->
+      <section class="blk" id="hosted" hidden></section>
+      <!-- hosted-pages-end -->
     </div>
   </main>
   <Footer />

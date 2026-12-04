@@ -1,10 +1,19 @@
-// Cloudflare deploy config: this is a fully static Astro site, so Workers serves the
-// built files from dist/ directly. Having this file also stops Cloudflare's automatic
-// framework setup from trying to install the @astrojs/cloudflare SSR adapter.
+// Cloudflare deploy config: Astro builds the static site into dist/, and the Worker
+// adds the hosted-pages API and password-gated /p/ routes. Wrangler auto-provisions
+// the PAGES KV namespace on first deploy; `npm run setup` does that and sets secrets.
 {
   "name": "porfolio-website",
+  "main": "worker/index.js",
   "compatibility_date": "2026-10-01",
   "assets": {
-    "directory": "./dist"
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*", "/p", "/p/*", "/pages/"]
+  },
+  "kv_namespaces": [
+    { "binding": "PAGES" }
+  ],
+  "observability": {
+    "enabled": true
   }
 }

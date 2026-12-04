@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { contentTypeFor, isValidSlug } from '../worker/lib/content.js';
+
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const VALUE_OPTIONS = new Set(['slug', 'title', 'description', 'label', 'password', 'url', 'token']);
+const BOOLEAN_OPTIONS = new Set(['public', 'unlisted', 'listed', 'no-prune', 'dry-run', 'json', 'help']);
+
+const args = process.argv.slice(2);
+if (!args.length || args[0] === '-h' || args[0] === '--help' || args[0] === 'help') usage();
+
+let command = 'publish';
+if (['list', 'delete', 'password'].includes(args[0])) command = args.shift();
+const opts = parseOptions(args);
+if (opts['no-prune']) opts.prune = false;
+
+if (opts.help) usage();
+if (opts.public && opts.password) fail('Use either --password or --public, not both.');
+
+const config = loadConfig(opts);
+
+try {
+  if (command === 'list') await listPagesCommand();
+  else if (command === 'delete') await deleteCommand();
+  else if (command === 'password') await passwordCommand();
+  else await publishCommand();
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error));
+}
+
+async function publishCommand() {
+  const target = opts._[0];
+  if (!target) usage();
+  const slug = requireSlug(opts.slug || path.basename(path.resolve(target)).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''));
+  requireToken();
+
+  const targetStat = await stat(target);
+  const files = targetStat.isDirectory() ? await collectDirectory(target) : await collectFile(target);
+  if (targetStat.isDirectory() && !files.some((file) => file.path === 'index.html')) {
+    fail(`No index.html at the root of ${target}.`);
+  }
+
+  const existing = await getAdminPage(slug, { missingOk: true });
+  const metadata = {};
+  if (opts.title !== undefined) metadata.title = String(opts.title);
+  if (opts.description !== undefined) metadata.description = String(opts.description);
+  if (opts.label !== undefined) metadata.label = String(opts.label);
+  if (opts.unlisted) metadata.listed = false;
+  if (opts.listed) metadata.listed = true;
+  if (opts.public) metadata.password = null;
+  else if (opts.password !== undefined) metadata.password = String(opts.password);
+
+  if (!existing) {
+    metadata.title = metadata.title || humanize(slug);
+    if (metadata.listed === undefined) metadata.listed = true;
+  }
+
+  if (opts['dry-run']) {
+    console.log(`Would publish ${files.length} file${files.length === 1 ? '' : 's'} to ${config.url}/p/${slug}/`);
+    console.log(`Metadata: ${JSON.stringify(metadata)}`);
+    for (const file of files) console.log(`  ${file.path}  ${humanBytes(file.size)}`);
+    return;
+  }
+
+  const result = await request(`/api/pages/${slug}`, { method: 'PUT', body: JSON.stringify(metadata), headers: { 'content-type': 'application/json' } });
+  console.log(`${existing ? 'Updated' : 'Created'} ${result.page.slug} · ${result.page.title}`);
+
+  const ordered = [...files].sort((a, b) => Number(a.path === 'index.html') - Number(b.path === 'index.html') || a.path.localeCompare(b.path));
+  for (const file of ordered) {
+    const data = await readFile(file.file);
+    if (data.byteLength > MAX_FILE_BYTES) fail(`${file.path} is larger than 20 MB.`);
+    const encoded = file.path.split('/').map(encodeURIComponent).join('/');
+    await request(`/api/pages/${slug}/file/${encoded}`, {
+      method: 'PUT',
+      body: data,
+      headers: { 'content-type': contentTypeFor(file.path) },
+    });
+    console.log(`  uploaded ${file.path}  ${humanBytes(data.byteLength)}`);
+  }
+
+  if (targetStat.isDirectory() && opts.prune !== false) {
+    const local = new Set(files.map((file) => file.path));
+    const remote = (await request(`/api/admin/pages/${slug}/files`)).files;
+    const stale = remote.map((file) => file.path).filter((file) => !local.has(file));
+    for (const file of stale) {
+      const encoded = file.split('/').map(encodeURIComponent).join('/');
+      await request(`/api/pages/${slug}/file/${encoded}`, { method: 'DELETE' });
+      console.log(`  removed stale ${file}`);
+    }
+  }
+
+  const page = await getAdminPage(slug);
+  console.log(`\n${page.protected ? 'Password protected' : 'Public'}: ${config.url}/p/${slug}/`);
+  if (page.listed === false) console.log('Unlisted: not shown on /pages/.');
+}
+
+async function listPagesCommand() {
+  if (opts.slug) {
+    const slug = requireSlug(opts.slug);
+    const data = config.token
+      ? await request(`/api/admin/pages/${slug}`)
+      : await request(`/api/pages/${slug}`);
+    printPages([data.page], { json: opts.json });
+    return;
+  }
+  const data = config.token
+    ? await request('/api/admin/pages')
+    : await request('/api/pages');
+  printPages(data.pages, { json: opts.json });
+}
+
+async function deleteCommand() {
+  requireToken();
+  const slug = requireSlug(opts._[0] || opts.slug);
+  await request(`/api/pages/${slug}`, { method: 'DELETE' });
+  console.log(`Deleted ${slug}.`);
+}
+
+async function passwordCommand() {
+  requireToken();
+  const slug = requireSlug(opts._[0] || opts.slug);
+  if (opts.password === undefined && !opts.public) fail('Pass --password <value> or --public.');
+  await getAdminPage(slug);
+  const metadata = opts.public ? { password: null } : { password: String(opts.password) };
+  const result = await request(`/api/pages/${slug}`, { method: 'PUT', body: JSON.stringify(metadata), headers: { 'content-type': 'application/json' } });
+  console.log(`${result.page.protected ? 'Password set for' : 'Password removed from'} ${slug}.`);
+}
+
+async function getAdminPage(slug, { missingOk = false } = {}) {
+  try {
+    const data = await request(`/api/admin/pages/${slug}`);
+    return data.page;
+  } catch (error) {
+    if (missingOk && /→ 404:/.test(error.message)) return null;
+    throw error;
+  }
+}
+
+async function collectDirectory(root) {
+  const files = [];
+  await walk(root, root, files);
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  return files;
+}
+
+async function walk(directory, root, files) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') && entry.name !== '.well-known') continue;
+    if (['.git', '.wrangler', 'node_modules', 'Thumbs.db'].includes(entry.name)) continue;
+    if (entry.isSymbolicLink()) continue;
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await walk(full, root, files);
+    } else if (entry.isFile()) {
+      files.push({ path: path.relative(root, full).split(path.sep).join('/'), file: full, size: (await stat(full)).size });
+    }
+  }
+}
+
+async function collectFile(target) {
+  const info = await stat(target);
+  return [{ path: 'index.html', file: target, size: info.size }];
+}
+
+async function request(endpoint, { method = 'GET', body, headers = {} } = {}) {
+  const auth = config.token ? { authorization: `Bearer ${config.token}` } : {};
+  const response = await fetch(`${config.url}${endpoint}`, {
+    method,
+    body,
+    headers: { ...auth, ...headers },
+    signal: AbortSignal.timeout(120_000),
+  });
+  const text = await response.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!response.ok) {
+    const detail = data?.error || text.slice(0, 300) || response.statusText;
+    throw new Error(`${method} ${endpoint} → ${response.status}: ${detail}`);
+  }
+  return data;
+}
+
+function printPages(pages, { json = false } = {}) {
+  if (json) {
+    console.log(JSON.stringify({ pages }, null, 2));
+    return;
+  }
+  if (!pages.length) {
+    console.log('No pages.');
+    return;
+  }
+  console.log('SLUG                     TITLE                                UPDATED     ACCESS');
+  for (const page of pages) {
+    const access = `${page.protected ? 'password' : 'public'}${page.listed === false ? ', unlisted' : ''}`;
+    console.log(`${String(page.slug).padEnd(24)} ${String(page.title).slice(0, 36).padEnd(36)} ${String(page.updatedAt || '').slice(0, 10)}  ${access}`);
+  }
+}
+
+function requireToken() {
+  if (!config.token) {
+    fail('Missing API token. Run `npm run setup` in the portfolio repo, or set PAGES_API_TOKEN.');
+  }
+}
+
+function requireSlug(value) {
+  if (!value || !isValidSlug(value)) {
+    fail('Slug must be 1–64 characters: lowercase letters, numbers and hyphens, with no leading or trailing hyphen.');
+  }
+  return value;
+}
+
+function parseOptions(tokens) {
+  const options = { _: [] };
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (!token.startsWith('--')) {
+      options._.push(token);
+      continue;
+    }
+    const body = token.slice(2);
+    const equals = body.indexOf('=');
+    const key = equals === -1 ? body : body.slice(0, equals);
+    if (equals !== -1) {
+      options[key] = body.slice(equals + 1);
+      continue;
+    }
+    if (BOOLEAN_OPTIONS.has(key)) {
+      options[key] = true;
+      continue;
+    }
+    if (VALUE_OPTIONS.has(key)) {
+      const next = tokens[i + 1];
+      if (next === undefined || next.startsWith('--')) fail(`--${key} needs a value.`);
+      options[key] = next;
+      i++;
+      continue;
+    }
+    fail(`Unknown option --${key}.`);
+  }
+  return options;
+}
+
+function loadConfig(options = {}) {
+  const directory = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'bosco-pages');
+  const envUrl = process.env.PAGES_API_URL;
+  const envToken = process.env.PAGES_API_TOKEN;
+  const url = String(options.url || envUrl || readIfExists(path.join(directory, 'url')) || 'https://boscochanam.com').trim().replace(/\/+$/, '');
+  const token = String(options.token || envToken || readIfExists(path.join(directory, 'token')) || '').trim();
+  return { url, token };
+}
+
+function readIfExists(file) {
+  return existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
+}
+
+function humanize(slug) {
+  return slug.split('-').map((word) => word === 'mscs' ? 'MSCS' : word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+function humanBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function usage() {
+  console.log(`Usage:
+  npm run publish -- <file|dir> --slug <slug> [--title "Title"] [--description "Text"]
+                     [--password "secret" | --public] [--unlisted | --listed]
+                     [--label "Hosted"] [--no-prune] [--dry-run]
+  npm run publish -- password <slug> [--password "secret" | --public]
+  npm run publish -- list [--slug <slug>] [--json]
+  npm run publish -- delete <slug>
+
+Config:
+  PAGES_API_URL    default https://boscochanam.com
+  PAGES_API_TOKEN  read from ~/.config/bosco-pages/token after setup
+`);
+  process.exit(0);
+}
+
+function fail(message) {
+  console.error(`error: ${message}`);
+  process.exit(1);
+}

@@ -1,6 +1,6 @@
 # Bosco Chanam · portfolio
 
-Static Astro site (Astro 7.3.5, pinned). Home page plus project pages; no UI framework, about 18 KB of JS.
+Static Astro site (Astro 7.3.5, pinned) plus a small Cloudflare Worker for API-published pages. Home page plus project pages; no UI framework, about 18 KB of JS on the static pages.
 
 ```sh
 npm install
@@ -24,6 +24,9 @@ src/
   scripts/sky/            night-sky engine, scenes and palettes
   scripts/                ruler, slider, nav, cubing, ascii (404)
   styles/                 global.css, ruler.css, cubing.css, fonts.css
+worker/                   hosted-pages API, password auth, /p/ routes and /pages/ listing injection
+tools/                    publish/list/delete hosted pages; one-time Cloudflare setup
+tests/                    node:test coverage for the pages worker
 public/brands/            organisation icons (Bharat Forge, Symbiosis, Nous, All India Radio, Flipkart)
 design/og-card.html       share card source, rendered to public/og.jpg (1200x630, sky from og-sky.png)
 bench/                    performance benchmark
@@ -42,17 +45,80 @@ bench/                    performance benchmark
 | Cubing sheet copy and cases | `src/data/cubing.ts`, `src/data/cubing-cases.json` |
 | Sky scene and look | `sky` in `src/data/site.ts`, looks in `src/scripts/sky/palettes.ts` |
 | Share card | `design/og-card.html`, then render to `public/og.jpg` |
+| Hosted API pages | `npm run publish`; see below |
 | Third-party credits | `THIRD_PARTY_NOTICES.md` |
 
 Strings in `site.ts` and project frontmatter may use `**bold**`.
 
-### Adding a page
+### Adding a static page
 
 1. Add a route under `src/pages/pages/<slug>/`.
 2. Add an entry to `src/data/pages.ts`: `type` is `sheet`, `read`, `recipe` or `toy` (shown as Cheat sheet, Read, Recipe, Web toy), `icon` is a `Tile` icon key, `art` an optional preview plate, `updated` is an ISO date.
 3. It appears as a card on `/pages/` and as a row in the home Pages section, newest first.
 
 `/projects/` lists only the `src/content/projects/*.md` entries, linked ones first.
+
+### Hosted pages (API-published)
+
+Pages published from another system live at `/p/<slug>/` and appear in the **Hosted** section of `/pages/`. They are stored in Workers KV and served by `worker/index.js`, so publishing does not rebuild the site or touch a source file. A page can be public, unlisted, or password-gated.
+
+**One-time setup** (needs a Cloudflare login):
+
+```sh
+npx wrangler login
+npm run setup
+```
+
+`npm run setup` builds, creates the `PAGES` KV namespace, deploys the Worker, generates `PAGES_API_TOKEN` and `PAGES_SESSION_SECRET`, saves the token to `~/.config/bosco-pages/token`, and checks the live API. Re-running it rotates both secrets (existing publisher tokens and page sessions stop working).
+
+**Publish or update** a single HTML file or a directory (the directory needs `index.html` at its root):
+
+```sh
+npm run publish -- ./dashboard --slug mscs --title "MSCS dashboard" --password 'a long password'
+npm run publish -- ./notes.html --slug notes --title "Notes" --public
+```
+
+The CLI uploads assets first and `index.html` last, then removes files that are no longer in the directory. Useful flags: `--unlisted` hides a page from `/pages/` but leaves it reachable by URL; `--listed` puts it back; `--no-prune` keeps old files; `--dry-run` prints what would be sent. Manage existing pages with:
+
+```sh
+npm run publish -- list
+npm run publish -- password mscs --password 'new password'
+npm run publish -- password mscs --public
+npm run publish -- delete mscs
+```
+
+Use relative URLs in a published site (`assets/app.css`, not `/assets/app.css`) or build it with `base: '/p/<slug>/'`; root-absolute paths hit the portfolio instead. A self-contained HTML file avoids the issue entirely.
+
+**API.** Mutations need `Authorization: Bearer $PAGES_API_TOKEN`. Public reads need no token.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/pages` | Listed pages (public metadata) |
+| `GET` | `/api/pages/<slug>` | One listed page's metadata |
+| `PUT` | `/api/pages/<slug>` | Create/update metadata: `title`, `description`, `listed`, `label`, `password` (`null` clears) |
+| `PUT` | `/api/pages/<slug>/file/<path>` | Raw file upload (`Content-Type` is preserved; `.html` is always HTML) |
+| `GET` | `/api/admin/pages` | All pages, including unlisted |
+| `GET` | `/api/admin/pages/<slug>` | One page, including unlisted |
+| `GET` | `/api/admin/pages/<slug>/files` | Uploaded file list |
+| `DELETE` | `/api/pages/<slug>/file/<path>` | Remove one file |
+| `DELETE` | `/api/pages/<slug>` | Remove the page and all its files |
+
+Example without the CLI:
+
+```sh
+curl -X PUT https://boscochanam.com/api/pages/mscs \
+  -H "Authorization: Bearer $PAGES_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"MSCS dashboard","password":"a long password"}'
+curl -X PUT https://boscochanam.com/api/pages/mscs/file/index.html \
+  -H "Authorization: Bearer $PAGES_API_TOKEN" \
+  -H "Content-Type: text/html" \
+  --data-binary @dashboard.html
+```
+
+Passwords are stored as PBKDF2-SHA256 hashes with a per-page salt. A correct password sets a signed, `HttpOnly`, `SameSite=Lax` session cookie scoped to `/p/<slug>/` for 7 days; changing or removing the password invalidates existing sessions. Login is limited to 8 attempts per IP per 15 minutes. Visit `/p/<slug>/__logout` to clear a session. Password protection is access control, not encryption: hosted pages share the portfolio origin, so only publish HTML you trust, and remember that anything in KV is readable by the account.
+
+Storage is Workers KV, so a single file is capped at 25 MB (the CLI caps uploads at 20 MB), and edits can take up to a minute to appear at other edge locations. For local work, copy `.dev.vars.example` to `.dev.vars` and run `npm run dev:worker`; plain `npm run dev` is the Astro-only server and does not include `/api/` or `/p/`. Run `npm test` for the Worker tests. After changing Worker code, `npm run deploy` ships it.
 
 ### Night sky
 
@@ -101,12 +167,12 @@ headless "busy" figure is dominated by software canvas compositing, not script (
 
 ## Deploy
 
-Static output — any static host works.
+The static site works on any static host. The hosted-pages feature needs Cloudflare Workers plus a KV namespace; the one-time `npm run setup` creates both and sets the Worker secrets.
 
-- **Vercel:** import the repo, framework preset *Astro*, build command `npm run build`, output dir `dist`.
-- **Cloudflare (Workers, Git-connected):** build command `npm run build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` serves `dist/` as static assets, so no adapter is needed. Without that file, Cloudflare's auto-setup runs `astro add cloudflare`, which fails because the latest `@astrojs/cloudflare` needs `astro ^7.4`.
+- **Vercel:** import the repo, framework preset *Astro*, build command `npm run build`, output dir `dist`. Hosted pages are not available there.
+- **Cloudflare (Workers, Git-connected):** build command `npm run build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` serves `dist/` as static assets, so no adapter is needed. The Worker only runs first on `/api/`, `/p/` and `/pages/`; every other asset stays on the fast static path. Run `npm run setup` once from a logged-in machine to create the `PAGES` KV namespace, deploy, and set `PAGES_API_TOKEN` / `PAGES_SESSION_SECRET`. Commit the KV id it writes into `wrangler.jsonc` so later Git deploys keep the same namespace. Without that file, Cloudflare's auto-setup runs `astro add cloudflare`, which fails because the latest `@astrojs/cloudflare` needs `astro ^7.4`.
 - `public/_headers` sets long cache lifetimes for `/_astro`, `/fonts` and `/assets` on Cloudflare (Workers and Pages both read it); other hosts need their own equivalent.
-- **Cloudflare Pages (classic):** build command `npm run build`, build output directory `dist`. Pages ignores `wrangler.jsonc` (it has no `pages_build_output_dir`).
+- **Cloudflare Pages (classic):** build command `npm run build`, build output directory `dist`. Pages ignores `wrangler.jsonc` and does not run `worker/index.js`, so hosted pages require the Workers setup above (or a separate Worker route).
 - Node 22.12+ is required (Astro 7). `.node-version` pins it for Cloudflare's build image.
 
 After the first deploy, set `site` in `astro.config.mjs` to the real URL and redeploy so canonical and share-card URLs resolve.

@@ -7,7 +7,12 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "dev:worker": "npm run build && npx wrangler dev",
+    "deploy": "npm run build && npx wrangler deploy",
+    "setup": "node tools/setup-cloudflare.mjs",
+    "publish": "node tools/publish.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "astro": "7.3.5"

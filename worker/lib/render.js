@@ -1,0 +1,144 @@
+import { escapeHtml, formatMonth } from './content.js';
+
+const HOSTED_START = '<!-- hosted-pages-start -->';
+const HOSTED_END = '<!-- hosted-pages-end -->';
+const SITE_NAME = 'Bosco Chanam';
+
+const PAPER_PATHS = [
+  'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
+  'M14 2v5a1 1 0 0 0 1 1h5',
+  'M16 13H8',
+  'M16 17H8',
+  'M10 9H8',
+];
+
+const LOCK_PATH = '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
+
+export function injectHostedPages(html, pages) {
+  const start = html.indexOf(HOSTED_START);
+  const end = html.indexOf(HOSTED_END);
+  if (start === -1 || end === -1 || end < start) return html;
+  const replacement = pages.length ? renderHostedSection(pages) : '';
+  return html.slice(0, start) + replacement + html.slice(end + HOSTED_END.length);
+}
+
+export function renderHostedSection(pages) {
+  const odd = pages.length % 2 === 1 ? ' pg-odd' : '';
+  return `<section class="blk" id="hosted">
+  <h2 class="blk-h label" data-ruler="Hosted">Hosted</h2>
+  <ul class="pg-grid${odd}">${renderCards(pages)}</ul>
+  <p class="hosted-note">Published from my machine. Locked pages ask for a password.</p>
+</section>`;
+}
+
+export function renderCards(pages) {
+  return pages.map((page) => {
+    const slug = escapeHtml(page.slug);
+    const title = escapeHtml(page.title || page.slug);
+    const description = escapeHtml(page.description || 'Published from my machine.');
+    const label = page.password ? 'Password' : escapeHtml(page.label || 'Hosted');
+    const lock = page.password ? lockSvg('pg-lock') : '';
+    const updated = escapeHtml(page.updatedAt || '');
+    const month = escapeHtml(formatMonth(page.updatedAt));
+    return `<li>
+  <a class="pg-card" href="/p/${slug}/">
+    <span class="pg-art" aria-hidden="true"><span class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${PAPER_PATHS.map((d) => `<path d="${d}"/>`).join('')}</svg></span></span>
+    <span class="pg-body">
+      <span class="pg-meta"><span class="pg-kind">${lock}${label}</span><time datetime="${updated}">${month}</time></span>
+      <span class="pg-title">${title}</span>
+      <span class="pg-short">${description}</span>
+    </span>
+  </a>
+</li>`;
+  }).join('');
+}
+
+export function renderLogin({ slug, title, next, error = '' }) {
+  const action = `/p/${escapeHtml(slug)}/__auth`;
+  const body = `<div class="mark" aria-hidden="true">${lockSvg('mark-ic')}</div>
+<p class="eyebrow">Protected page</p>
+<h1>${escapeHtml(title || slug)}</h1>
+<p class="lede">Enter the password to open this page.</p>
+<form method="post" action="${action}">
+  <input type="hidden" name="next" value="${escapeHtml(next || `/p/${slug}/`)}">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+  ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ''}
+  <button type="submit">Unlock page</button>
+</form>
+<p class="back"><a href="/pages/">All pages</a></p>`;
+  return shell({ title: `Protected · ${title || slug} · ${SITE_NAME}`, body });
+}
+
+export function renderNotFound() {
+  const body = `<div class="mark" aria-hidden="true">404</div>
+<p class="eyebrow">Not here</p>
+<h1>This page isn’t here.</h1>
+<p class="lede">The link may be old, or the page may have been removed.</p>
+<p class="back"><a href="/pages/">All pages</a></p>`;
+  return shell({ title: `Not found · ${SITE_NAME}`, body });
+}
+
+export function renderError(title, message) {
+  const body = `<div class="mark" aria-hidden="true">!</div>
+<p class="eyebrow">Unavailable</p>
+<h1>${escapeHtml(title)}</h1>
+<p class="lede">${escapeHtml(message)}</p>
+<p class="back"><a href="/pages/">All pages</a></p>`;
+  return shell({ title: `${title} · ${SITE_NAME}`, body });
+}
+
+function lockSvg(className) {
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LOCK_PATH}</svg>`;
+}
+
+function shell({ title, body }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d0e12">
+<meta name="robots" content="noindex">
+<title>${escapeHtml(title)}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 800;font-display:swap;src:url("/fonts/inter-var.woff2") format("woff2")}
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:400 700;font-display:swap;src:url("/fonts/source-serif-var.woff2") format("woff2")}
+:root{color-scheme:dark;--paper:#0d0e12;--card:#161619;--ink:#f3f1ec;--muted:#aaa49a;--line:#34332f;--red:#d01b0b;--red-text:#ff7a63}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 82% 0%,#1b1b22 0%,var(--paper) 58%);color:var(--ink);font:400 18px/1.6 "Source Serif 4",Georgia,serif;-webkit-font-smoothing:antialiased}
+main{width:min(100%,420px)}
+.brand{display:inline-block;margin:0 0 22px;color:var(--ink);font:700 17px/1 "Inter",system-ui,sans-serif;text-decoration:none;letter-spacing:-.01em}
+.brand:hover{color:var(--ink)}
+.card{padding:32px 30px 28px;background:rgba(22,22,25,.96);border:1px solid var(--line);border-top:3px solid var(--red);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.32)}
+.mark{display:grid;place-items:center;width:48px;height:48px;margin:0 0 22px;border:1px solid var(--line);border-radius:12px;background:#111114;color:var(--red-text);font:700 15px/1 "Inter",system-ui,sans-serif;letter-spacing:.04em}
+.mark-ic{width:21px;height:21px}
+.eyebrow{margin:0 0 6px;color:var(--muted);font:600 12px/1.3 "Inter",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+h1{margin:0 0 10px;font:700 28px/1.16 "Inter",system-ui,sans-serif;letter-spacing:-.025em}
+.lede{margin:0 0 24px;color:var(--muted);font:400 16px/1.5 "Inter",system-ui,sans-serif}
+form{display:flex;flex-direction:column;gap:8px}
+label{font:600 13px/1.3 "Inter",system-ui,sans-serif;letter-spacing:.03em;color:var(--muted)}
+input[type=password]{width:100%;border:1px solid var(--line);border-radius:8px;background:#111114;color:var(--ink);font:500 17px/1 "Inter",system-ui,sans-serif;padding:13px 14px;outline:none}
+input[type=password]:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(208,27,11,.18)}
+button{margin-top:4px;width:100%;border:0;border-radius:8px;background:var(--ink);color:var(--paper);font:600 16px/1 "Inter",system-ui,sans-serif;padding:14px 16px;cursor:pointer;box-shadow:inset 0 -3px 0 var(--red)}
+button:hover{background:#fff}
+button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.error{margin:4px 0 0;color:var(--red-text);font:500 14px/1.45 "Inter",system-ui,sans-serif}
+.back{margin:22px 0 0;font:500 14px/1.4 "Inter",system-ui,sans-serif}
+.back a{color:var(--muted);text-decoration-color:var(--red);text-underline-offset:3px}
+.back a:hover{color:var(--ink)}
+@media (max-width:420px){body{padding:16px}.card{padding:26px 20px 22px}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="/">${SITE_NAME}</a>
+<section class="card">
+${body}
+</section>
+</main>
+</body>
+</html>`;
+}

@@ -33,23 +33,35 @@ const siteQr = makeQr(homeUrl);
           <a class="prj-back" href="/"><Icon name="arrow-right" class="ic" />{site.name}</a>
         </div>
         <h1>Résumé</h1>
-        <p>Scan the PDF for my latest résumé, or the website for everything else.</p>
+        <p>Pick a destination, then scan its code.</p>
       </header>
 
       <section class="blk">
         <h2 class="blk-h label" data-ruler="Résumé">Scan</h2>
-        <div class="qr-pair">
-          <a class="qr-item" href="/resume.pdf" aria-label={`Résumé PDF — open ${pdfDisplay}`}>
-            <span class="qr-tile" set:html={pdfQr}></span>
-            <span class="qr-name">Résumé PDF</span>
-            <span class="qr-url">{pdfDisplay}</span>
-          </a>
-          <a class="qr-item" href="/" aria-label={`Website — open ${homeDisplay}`}>
-            <span class="qr-tile" set:html={siteQr}></span>
-            <span class="qr-name">Website</span>
-            <span class="qr-url">{homeDisplay}</span>
-          </a>
-        </div>
+
+        <fieldset class="qr-picker">
+          <legend class="qr-legend">Choose which QR to show</legend>
+          <input class="qr-radio" type="radio" name="qr-target" id="qr-target-pdf" checked autocomplete="off">
+          <input class="qr-radio" type="radio" name="qr-target" id="qr-target-site" autocomplete="off">
+
+          <div class="qr-switch">
+            <label for="qr-target-pdf">Résumé PDF</label>
+            <label for="qr-target-site">Website</label>
+          </div>
+
+          <div class="qr-stage">
+            <a class="qr-item qr-item-pdf" href="/resume.pdf" aria-label={`Résumé PDF — open ${pdfDisplay}`}>
+              <span class="qr-tile" set:html={pdfQr}></span>
+              <span class="qr-name">Résumé PDF</span>
+              <span class="qr-url">{pdfDisplay}</span>
+            </a>
+            <a class="qr-item qr-item-site" href="/" aria-label={`Website — open ${homeDisplay}`}>
+              <span class="qr-tile" set:html={siteQr}></span>
+              <span class="qr-name">Website</span>
+              <span class="qr-url">{homeDisplay}</span>
+            </a>
+          </div>
+        </fieldset>
       </section>
     </div>
   </main>

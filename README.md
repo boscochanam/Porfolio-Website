@@ -62,7 +62,7 @@ Strings in `site.ts` and project frontmatter may use `**bold**`.
 
 ### Résumé
 
-`/resume/` is a minimal QR page in the normal content column, linked from the QR icon in the home intro. The first code opens `/resume.pdf` — the latest PDF, served directly, not an HTML wrapper — and the second opens the home page. The PDF links back to `boscochanam.com` from its header. Both codes are generated at build time from `site` in `astro.config.mjs`. To update the résumé, replace `public/resume.pdf`.
+`/resume/` is a minimal QR page in the normal content column, linked from the QR icon in the home intro. A switch above the code picks **Résumé PDF** (the default) or **Website**, so only one code is visible at a time. The PDF code opens `/resume.pdf` — the latest PDF, served directly, not an HTML wrapper — and the website code opens the home page. The PDF links back to `boscochanam.com` from its header. Both codes are generated at build time from `site` in `astro.config.mjs`. To update the résumé, replace `public/resume.pdf`.
 
 ### Hosted pages (API-published)
 

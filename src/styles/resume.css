@@ -1,17 +1,30 @@
-/* Résumé QR page — two clean codes inside the site's normal content column. */
+/* Résumé QR page — one code at a time, chosen by the switch. */
 
-.qr-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:0 0 8px}
-.qr-item{display:flex;flex-direction:column;align-items:center;min-width:0;text-decoration:none;color:inherit}
-.qr-tile{display:block;width:100%;max-width:260px;padding:12px;background:#fff;border:1px solid var(--line);line-height:0;transition:border-color .2s}
+.qr-picker{position:relative;border:0;padding:0;margin:0;min-width:0}
+.qr-radio,.qr-legend{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+.qr-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid #3a3936;background:rgba(22,22,25,.8);margin:0 0 20px}
+.qr-switch label{font:600 12.5px/1 var(--sans);letter-spacing:.02em;color:var(--muted);padding:8px 14px;border-radius:2px;cursor:pointer;user-select:none}
+.qr-switch label:hover{color:var(--ink)}
+#qr-target-pdf:checked ~ .qr-switch label[for="qr-target-pdf"],
+#qr-target-site:checked ~ .qr-switch label[for="qr-target-site"]{background:var(--ink);color:var(--paper);box-shadow:inset 0 -3px 0 var(--red)}
+#qr-target-pdf:focus-visible ~ .qr-switch label[for="qr-target-pdf"],
+#qr-target-site:focus-visible ~ .qr-switch label[for="qr-target-site"]{outline:3px solid var(--red);outline-offset:3px}
+
+.qr-stage{display:block}
+.qr-item{display:flex;flex-direction:column;align-items:center;width:min(100%,300px);color:inherit;text-decoration:none}
+.qr-tile{display:block;width:100%;padding:12px;background:#fff;border:1px solid var(--line);line-height:0;transition:border-color .2s}
 .qr-item:hover .qr-tile{border-color:var(--red)}
 .qr-tile svg{display:block;width:100%;height:auto;shape-rendering:crispEdges}
 .qr-name{font:600 12.5px/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin-top:10px;padding-bottom:2px;border-bottom:2px solid transparent}
 .qr-item:hover .qr-name{border-bottom-color:var(--red)}
 .qr-url{font:400 11px/1.4 var(--mono);color:var(--muted);margin-top:2px;text-align:center;word-break:break-word}
 
+#qr-target-pdf:checked ~ .qr-stage .qr-item-site,
+#qr-target-site:checked ~ .qr-stage .qr-item-pdf{display:none}
+
 @media (max-width:560px){
-  .qr-pair{grid-template-columns:1fr;gap:26px;max-width:300px;margin:0 auto 8px}
-  .qr-tile{max-width:240px}
+  .qr-item{width:min(100%,260px)}
 }
 @media (prefers-reduced-motion:reduce){
   .qr-tile{transition:none}

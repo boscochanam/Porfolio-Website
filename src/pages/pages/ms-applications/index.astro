@@ -60,6 +60,10 @@ const pins = [...byLogo.entries()].map(([key, list]) => {
 });
 
 const asOf = long(data.asOf);
+const expiry = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+  timeZone: 'Asia/Kolkata',
+}).format(new Date(data.expiresAt)).replace(',', '');
 const stats = [
   ['Applications', data.counts.applications],
   ['Submitted', data.counts.submitted],
@@ -90,7 +94,7 @@ const stats = [
           </div>
         ))}
       </dl>
-      <p class="msa-stamp">Snapshot of {asOf}. Money, admit odds and my working notes stay in the private tracker.</p>
+      <p class="msa-stamp">Snapshot of {asOf}. Live until {expiry} IST. Money, admit odds and my working notes stay in the private tracker.</p>
     </header>
 
     <section class="wrap msa-map" aria-labelledby="where">
@@ -202,4 +206,17 @@ const stats = [
     line="More cheat sheets, reads, recipes, web toys and trackers live in Pages."
     back={{ href: '/pages/', label: '← Back to pages' }}
   />
+  <script is:inline define:vars={{ expiresAt: data.expiresAt }}>
+    const ends = Date.parse(expiresAt);
+    if (Number.isFinite(ends) && Date.now() >= ends) {
+      document.documentElement.innerHTML = '<head><meta name="robots" content="noindex"><title>Expired · Bosco Chanam</title></head>'
+        + '<body style="margin:0;background:#0d0e12;color:#f3f1ec;font:400 18px/1.6 Georgia,serif">'
+        + '<main style="max-width:680px;margin:0 auto;padding:96px 24px">'
+        + '<p style="margin:0;font:600 13px/1.3 sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#aaa49a">MS applications</p>'
+        + '<h1 style="margin:8px 0 16px;font:700 34px/1.1 sans-serif;letter-spacing:-.02em">This view has expired</h1>'
+        + '<p style="margin:0 0 16px">It was a 24-hour snapshot of my application tracker.</p>'
+        + '<p style="margin:0"><a style="color:#f3f1ec;text-decoration-color:#d01b0b;text-underline-offset:3px" href="/pages/">Back to pages</a></p>'
+        + '</main></body>';
+    }
+  </script>
 </Base>

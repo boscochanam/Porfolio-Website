@@ -48,7 +48,7 @@ bench/                    performance benchmark
 | Sky scene and look | `sky` in `src/data/site.ts`, looks in `src/scripts/sky/palettes.ts` |
 | Share card | `design/og-card.html`, then render to `public/og.jpg` |
 | Hosted API pages | `npm run publish`; see below |
-| MS applications page | `src/data/ms-applications.json` (+ map JSON and logos, written by `make public` in `~/Projects/ms-dashboard`); page in `src/pages/pages/ms-applications/` |
+| MS applications page | `src/data/ms-applications.json` (+ map JSON and logos, written by `make public` in `~/Projects/ms-dashboard`); page in `src/pages/pages/ms-applications/`. It is a 24-hour snapshot: `tools/expire-ms-applications.sh` removes it and its card. |
 | Third-party credits | `THIRD_PARTY_NOTICES.md` |
 
 Strings in `site.ts` and project frontmatter may use `**bold**`.

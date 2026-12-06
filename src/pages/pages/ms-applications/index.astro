@@ -87,30 +87,32 @@ const stats = [
         ))}
       </section>
 
-      <section class="msa-submitted" aria-labelledby="submitted">
-        <h2 id="submitted">Submitted</h2>
-        <ol class="msa-rows">
-          {data.submitted.map((p) => (
-            <li class="msa-row">
-              <div class="msa-date">
-                <span class="msa-day">{p.submitted ? day(p.submitted) : '—'}</span>
-                <span class="msa-mon">{p.submitted ? month(p.submitted) : ''}</span>
-              </div>
-              <div class="msa-prog">
-                <a class="msa-school" href={p.url} target="_blank" rel="noopener">{p.school}</a>
-                <span class="msa-degree">{p.degree}</span>
-                <span class="msa-meta">
-                  {p.place}
-                  {p.next && <> · {p.next.label} {day(p.next.date)} {month(p.next.date)}</>}
-                </span>
-              </div>
-              <div class="msa-side">
-                <span class="msa-status" data-status="Submitted">Submitted</span>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {data.submitted.length > 0 && (
+        <section class="msa-submitted" aria-labelledby="submitted">
+          <h2 id="submitted">Submitted</h2>
+          <ol class="msa-rows">
+            {data.submitted.map((p) => (
+              <li class="msa-row">
+                <div class="msa-date">
+                  <span class="msa-day">{p.submitted ? day(p.submitted) : '—'}</span>
+                  <span class="msa-mon">{p.submitted ? month(p.submitted) : ''}</span>
+                </div>
+                <div class="msa-prog">
+                  <a class="msa-school" href={p.url} target="_blank" rel="noopener">{p.school}</a>
+                  <span class="msa-degree">{p.degree}</span>
+                  <span class="msa-meta">
+                    {p.place}
+                    {p.next && <> · {p.next.label} {day(p.next.date)} {month(p.next.date)}</>}
+                  </span>
+                </div>
+                <div class="msa-side">
+                  <span class="msa-status" data-status="Submitted">Submitted</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <p class="msa-note">
         Programmes I dropped or am still comparing are left out. The live version of this

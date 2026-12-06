@@ -1,0 +1,126 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Header from '../../../components/Header.astro';
+import ArticleFooter from '../../../components/ArticleFooter.astro';
+import { site } from '../../../data/site';
+import data from '../../../data/ms-applications.json';
+import '../../../styles/ms-applications.css';
+
+const description =
+  `Where Bosco Chanam is applying for a master’s in the US in Fall 2027: ${data.counts.applications} programmes, their deadlines and how far each application has got. A read-only view of his application tracker.`;
+
+const day = (iso: string) => iso.slice(8, 10).replace(/^0/, '');
+const month = (iso: string) => new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+const long = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+const monthName = (iso: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
+const alt = (dates: { date: string; kind: string; label: string }[], nextDate?: string) =>
+  dates.filter((d) => d.date !== nextDate).map((d) => `${d.label} ${day(d.date)} ${month(d.date)}`);
+
+const asOf = long(data.asOf);
+const stats = [
+  ['Applications', data.counts.applications],
+  ['Submitted', data.counts.submitted],
+  ['To submit', data.counts.open],
+  [`Due in ${monthName(data.asOf)}`, data.counts.dueThisMonth],
+] as const;
+---
+<Base title={`MS applications · ${site.name}`} description={description} ogType="article">
+  <Header />
+  <main>
+    <header class="wrap msa-head" id="top">
+      <nav class="msa-crumbs" aria-label="Breadcrumb">
+        <a href="/pages/"><span aria-hidden="true">←</span> Pages</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <span>Applications</span>
+      </nav>
+      <p class="label">Fall 2027 · United States</p>
+      <h1>MS applications</h1>
+      <p class="msa-lede">
+        Where I’m applying for a master’s in computer science and adjacent fields. This is a
+        read-only view of the tracker I run the applications from: the schools, the degree, the
+        deadline that matters next, and how far each application has got.
+      </p>
+      <dl class="msa-stats">
+        {stats.map(([label, value]) => (
+          <div>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="msa-stamp">Snapshot of {asOf}. Money, admit odds and my working notes stay in the private tracker.</p>
+    </header>
+
+    <div class="wrap msa-body">
+      <section aria-labelledby="upcoming">
+        <div class="msa-sec-head">
+          <h2 id="upcoming">Upcoming</h2>
+          <p>University dates only. <span class="msa-kind" data-kind="Priority">Priority</span> is the first round, where funding is usually reviewed; <span class="msa-kind" data-kind="Final">Final</span> is the last date accepted.</p>
+        </div>
+        {data.months.map((m) => (
+          <section class="msa-month" aria-labelledby={`m-${m.key}`}>
+            <h3 id={`m-${m.key}`}>{m.label}<span>{m.programmes.length}</span></h3>
+            <ol class="msa-rows">
+              {m.programmes.map((p) => p.next && (
+                <li class="msa-row">
+                  <div class="msa-date">
+                    <span class="msa-day">{day(p.next.date)}</span>
+                    <span class="msa-mon">{month(p.next.date)}</span>
+                  </div>
+                  <div class="msa-prog">
+                    <a class="msa-school" href={p.url} target="_blank" rel="noopener">{p.school}</a>
+                    <span class="msa-degree">{p.degree}</span>
+                    <span class="msa-meta">
+                      {p.place}
+                      {alt(p.dates, p.next.date).map((a) => <> · {a}</>)}
+                    </span>
+                  </div>
+                  <div class="msa-side">
+                    <span class="msa-kind" data-kind={p.next.label}>{p.next.label}</span>
+                    <span class="msa-status" data-status={p.status}>{p.status}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+      </section>
+
+      <section class="msa-submitted" aria-labelledby="submitted">
+        <h2 id="submitted">Submitted</h2>
+        <ol class="msa-rows">
+          {data.submitted.map((p) => (
+            <li class="msa-row">
+              <div class="msa-date">
+                <span class="msa-day">{p.submitted ? day(p.submitted) : '—'}</span>
+                <span class="msa-mon">{p.submitted ? month(p.submitted) : ''}</span>
+              </div>
+              <div class="msa-prog">
+                <a class="msa-school" href={p.url} target="_blank" rel="noopener">{p.school}</a>
+                <span class="msa-degree">{p.degree}</span>
+                <span class="msa-meta">
+                  {p.place}
+                  {p.next && <> · {p.next.label} {day(p.next.date)} {month(p.next.date)}</>}
+                </span>
+              </div>
+              <div class="msa-side">
+                <span class="msa-status" data-status="Submitted">Submitted</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <p class="msa-note">
+        Programmes I dropped or am still comparing are left out. The live version of this
+        tracker is private; this page is a snapshot, rebuilt by hand when the list moves.
+        <a href="/pages/">More pages</a>
+      </p>
+    </div>
+  </main>
+  <ArticleFooter
+    line="More cheat sheets, reads, recipes, web toys and trackers live in Pages."
+    back={{ href: '/pages/', label: '← Back to pages' }}
+  />
+</Base>

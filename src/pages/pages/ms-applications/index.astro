@@ -1,9 +1,9 @@
 ---
 import Base from '../../../layouts/Base.astro';
-import Header from '../../../components/Header.astro';
 import ArticleFooter from '../../../components/ArticleFooter.astro';
 import { site } from '../../../data/site';
 import data from '../../../data/ms-applications.json';
+import usmap from '../../../data/ms-applications-map.json';
 import '../../../styles/ms-applications.css';
 
 const description =
@@ -17,6 +17,48 @@ const monthName = (iso: string) => new Intl.DateTimeFormat('en-GB', { month: 'lo
 const alt = (dates: { date: string; kind: string; label: string }[], nextDate?: string) =>
   dates.filter((d) => d.date !== nextDate).map((d) => `${d.label} ${day(d.date)} ${month(d.date)}`);
 
+const logo = (key: string) => `/pages/ms-applications/logos/${key}.png`;
+
+// One pin per school: UIUC files three applications from the same point on the map.
+type Programme = (typeof data.months)[number]['programmes'][number];
+const all: Programme[] = [...data.submitted, ...data.months.flatMap((m) => m.programmes)];
+const byLogo = new Map<string, Programme[]>();
+for (const p of all) {
+  if (!p.logo) continue;
+  byLogo.set(p.logo, [...(byLogo.get(p.logo) ?? []), p]);
+}
+const place: Record<string, { side: 'l' | 'r' | 't' | 'b' }> = {
+  washington: { side: 'r' },
+  ucsd: { side: 'r' },
+  usc: { side: 'r' },
+  cu: { side: 'l' },
+  tamu: { side: 'l' },
+  uiuc: { side: 'b' },
+  wisconsin: { side: 'r' },
+  gt: { side: 'l' },
+  uf: { side: 'r' },
+  umass: { side: 't' },
+  nyu: { side: 'r' },
+};
+const pins = [...byLogo.entries()].map(([key, list]) => {
+  const sorted = [...list].sort((a, b) => (a.next?.date ?? '9999').localeCompare(b.next?.date ?? '9999'));
+  const first = sorted[0];
+  const status = list.some((p) => p.status === 'Submitted') ? 'Submitted'
+    : list.some((p) => p.status === 'In progress') ? 'In progress' : 'Planned';
+  const [x, y] = usmap.points[key as keyof typeof usmap.points];
+  return {
+    key,
+    label: first.short,
+    count: list.length,
+    status,
+    date: first.next?.date,
+    names: list.map((p) => `${p.school} — ${p.degree}`).join('\n'),
+    left: ((x + 10) / 1130) * 100,
+    top: ((y + 5) / 615) * 100,
+    side: place[key]?.side ?? 'r',
+  };
+});
+
 const asOf = long(data.asOf);
 const stats = [
   ['Applications', data.counts.applications],
@@ -26,7 +68,6 @@ const stats = [
 ] as const;
 ---
 <Base title={`MS applications · ${site.name}`} description={description} ogType="article">
-  <Header />
   <main>
     <header class="wrap msa-head" id="top">
       <nav class="msa-crumbs" aria-label="Breadcrumb">
@@ -52,12 +93,42 @@ const stats = [
       <p class="msa-stamp">Snapshot of {asOf}. Money, admit odds and my working notes stay in the private tracker.</p>
     </header>
 
+    <section class="wrap msa-map" aria-labelledby="where">
+      <div class="msa-sec-head">
+        <h2 id="where">Where</h2>
+        <p>{data.counts.applications} applications at {pins.length} schools. The ring is status: <span class="msa-key" data-status="Submitted">submitted</span>, <span class="msa-key" data-status="In progress">in progress</span>, <span class="msa-key" data-status="Planned">planned</span>.</p>
+      </div>
+      <div class="msa-map-frame">
+        <svg class="msa-map-svg" viewBox="-10 -5 1130 615" role="img" aria-label="Map of the United States with one pin per school">
+          <path class="msa-land" d={usmap.nation} />
+          <path class="msa-borders" d={usmap.states} />
+        </svg>
+        {pins.map((pin) => (
+          <span
+            class="msa-pin"
+            data-side={pin.side}
+            style={`left:${pin.left}%;top:${pin.top}%`}
+            title={pin.names}
+          >
+            <span class="msa-pin-logo" data-status={pin.status}>
+              <img src={logo(pin.key)} alt="" width="20" height="20" loading="lazy" decoding="async" />
+            </span>
+            <span class="msa-pin-label">
+              <b>{pin.label}{pin.count > 1 && <em> ×{pin.count}</em>}</b>
+              {pin.date && <span>{day(pin.date)} {month(pin.date)}</span>}
+            </span>
+          </span>
+        ))}
+      </div>
+    </section>
+
     <div class="wrap msa-body">
       <section aria-labelledby="upcoming">
         <div class="msa-sec-head">
           <h2 id="upcoming">Upcoming</h2>
           <p>University dates only. <span class="msa-kind" data-kind="Priority">Priority</span> is the first round, where funding is usually reviewed; <span class="msa-kind" data-kind="Final">Final</span> is the last date accepted.</p>
         </div>
+
         {data.months.map((m) => (
           <section class="msa-month" aria-labelledby={`m-${m.key}`}>
             <h3 id={`m-${m.key}`}>{m.label}<span>{m.programmes.length}</span></h3>
@@ -68,6 +139,9 @@ const stats = [
                     <span class="msa-day">{day(p.next.date)}</span>
                     <span class="msa-mon">{month(p.next.date)}</span>
                   </div>
+                  <span class="msa-logo">
+                    {p.logo && <img src={logo(p.logo)} alt="" width="26" height="26" loading="lazy" decoding="async" />}
+                  </span>
                   <div class="msa-prog">
                     <a class="msa-school" href={p.url} target="_blank" rel="noopener">{p.school}</a>
                     <span class="msa-degree">{p.degree}</span>
@@ -97,6 +171,9 @@ const stats = [
                   <span class="msa-day">{p.submitted ? day(p.submitted) : '—'}</span>
                   <span class="msa-mon">{p.submitted ? month(p.submitted) : ''}</span>
                 </div>
+                <span class="msa-logo">
+                  {p.logo && <img src={logo(p.logo)} alt="" width="26" height="26" loading="lazy" decoding="async" />}
+                </span>
                 <div class="msa-prog">
                   <a class="msa-school" href={p.url} target="_blank" rel="noopener">{p.school}</a>
                   <span class="msa-degree">{p.degree}</span>

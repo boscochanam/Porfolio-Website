@@ -20,6 +20,36 @@
 
 .msa-stamp{font:400 13.5px/1.5 var(--sans);color:var(--muted);margin:10px 0 0}
 
+/* Map ------------------------------------------------------------------ */
+.msa-map{padding-top:44px}
+.msa-map-frame{position:relative;margin:16px 0 0;aspect-ratio:1130/615;border:1px solid var(--line);border-radius:14px;background:#101115;overflow:hidden}
+.msa-map-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.msa-land{fill:#2a2b33}
+.msa-borders{fill:none;stroke:#44454f;stroke-width:1.1;vector-effect:non-scaling-stroke}
+
+.msa-pin{position:absolute;z-index:1;display:flex;align-items:center;gap:6px;transform:translateY(-50%);white-space:nowrap;line-height:1}
+.msa-pin[data-side="l"]{flex-direction:row-reverse;transform:translate(-100%,-50%)}
+.msa-pin[data-side="t"]{flex-direction:column-reverse;transform:translate(-50%,calc(-100% + 13px))}
+.msa-pin[data-side="b"]{flex-direction:column;transform:translate(-50%,-13px)}
+
+.msa-pin-logo{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:6px;background:var(--pearl);box-shadow:0 0 0 2px var(--ring,#8f8a80)}
+.msa-pin-logo img{display:block;width:20px;height:20px;object-fit:contain}
+.msa-pin-logo[data-status="Submitted"]{--ring:#7fc99a}
+.msa-pin-logo[data-status="In progress"]{--ring:#e2b552}
+.msa-pin-logo[data-status="Planned"]{--ring:#8f8a80}
+
+.msa-pin-label{display:flex;align-items:baseline;gap:5px;padding:3px 7px;border:1px solid var(--line);border-radius:5px;background:rgba(13,14,18,.9);font:500 11.5px/1.2 var(--sans);color:var(--ink)}
+.msa-pin-label b{font-weight:600}
+.msa-pin-label em{font-style:normal;font-weight:500;color:var(--red-text)}
+.msa-pin-label span{color:var(--muted);font-weight:400}
+
+.msa-key{display:inline-flex;align-items:center;gap:5px;color:var(--ink)}
+.msa-key::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.msa-key[data-status="Submitted"]{color:#7fc99a}
+.msa-key[data-status="In progress"]{color:#e2b552}
+.msa-key[data-status="Planned"]{color:#b3ada2}
+
+/* Deadline list -------------------------------------------------------- */
 .msa-body{padding-top:44px}
 .msa-sec-head{border-top:4px solid var(--ink);padding-top:12px}
 .msa-sec-head h2{font-size:25px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.2}
@@ -31,10 +61,13 @@
 .msa-month h3 span{font:500 10.5px/1 var(--mono);color:#a09a8f;border:1px solid var(--line);border-radius:999px;padding:3px 7px}
 
 .msa-rows{list-style:none;margin:0;padding:0}
-.msa-row{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:18px;align-items:start;padding:14px 0 15px;border-bottom:1px solid var(--line)}
+.msa-row{display:grid;grid-template-columns:58px 32px minmax(0,1fr) auto;gap:16px;align-items:start;padding:14px 0 15px;border-bottom:1px solid var(--line)}
 .msa-date{display:flex;flex-direction:column;align-items:flex-start;padding-top:1px}
 .msa-day{font:700 24px/1 var(--sans);letter-spacing:-.03em}
 .msa-mon{font:600 10.5px/1.5 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+.msa-logo{display:grid;place-items:center;width:32px;height:32px;margin-top:1px;border-radius:7px;background:var(--pearl)}
+.msa-logo img{display:block;width:26px;height:26px;object-fit:contain}
 
 .msa-prog{display:flex;flex-direction:column;gap:2px;min-width:0}
 .msa-school{font:600 17px/1.35 var(--sans);color:var(--ink);text-decoration:none;border-bottom:2px solid transparent;width:fit-content;max-width:100%}
@@ -42,7 +75,7 @@
 .msa-degree{font:400 15.5px/1.45 var(--sans);color:var(--pearl-dim)}
 .msa-meta{font:400 13px/1.5 var(--sans);color:var(--muted)}
 
-.msa-side{display:flex;align-items:center;gap:12px;padding-top:2px;white-space:nowrap}
+.msa-side{display:flex;align-items:center;gap:12px;padding-top:4px;white-space:nowrap}
 .msa-kind{display:inline-block;font:600 10.5px/1.55 var(--sans);letter-spacing:.07em;text-transform:uppercase;padding:0 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
 .msa-kind[data-kind="Priority"]{color:#e9b500;border-color:rgba(233,181,0,.45)}
 .msa-kind[data-kind="Final"]{color:var(--red-text);border-color:rgba(208,27,11,.55)}
@@ -71,10 +104,19 @@
   .msa-stats div:nth-child(odd){border-left:0;padding-left:0}
   .msa-stats div:nth-child(n+3){border-top:1px solid var(--line)}
   .msa-stats dd{font-size:26px}
+  .msa-map{padding-top:34px}
+  .msa-map-frame{margin-top:12px}
+  .msa-pin-label{display:none}
+  .msa-pin-logo{width:16px;height:16px;border-radius:4px;box-shadow:0 0 0 1.5px var(--ring,#8f8a80)}
+  .msa-pin-logo img{width:12px;height:12px}
+  .msa-pin[data-side="t"]{transform:translate(-50%,calc(-100% + 8px))}
+  .msa-pin[data-side="b"]{transform:translate(-50%,-8px)}
   .msa-body{padding-top:34px}
-  .msa-row{grid-template-columns:44px minmax(0,1fr);gap:12px;padding:13px 0}
+  .msa-row{grid-template-columns:44px 28px minmax(0,1fr);gap:12px;padding:13px 0}
   .msa-day{font-size:21px}
-  .msa-side{grid-column:2;padding-top:3px}
+  .msa-logo{width:28px;height:28px;border-radius:6px}
+  .msa-logo img{width:22px;height:22px}
+  .msa-side{grid-column:3;padding-top:3px}
   .msa-school{font-size:16.5px}
   .msa-submitted{margin-top:32px}
   .msa-submitted h2{font-size:22px}

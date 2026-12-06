@@ -1,5 +1,5 @@
 {
- "_generated": "2026-12-06T14:07:50+05:30",
+ "_generated": "2026-12-06T14:34:41+05:30",
  "_source": "ms-dashboard tools/export_public.py",
  "asOf": "2026-12-06",
  "counts": {
@@ -25,6 +25,7 @@
    "place": "Brooklyn, NY",
    "status": "Submitted",
    "url": "https://engineering.nyu.edu/admissions/graduate/apply/admissions-requirements",
+   "logo": "nyu",
    "dates": [
     {
      "date": "2026-12-01",
@@ -61,6 +62,7 @@
      "place": "Urbana, IL",
      "status": "In progress",
      "url": "https://ece.illinois.edu/admissions/graduate/ms-degree-information",
+     "logo": "uiuc",
      "dates": [
       {
        "date": "2026-12-15",
@@ -90,6 +92,7 @@
      "place": "Amherst, MA",
      "status": "Planned",
      "url": "https://www.cics.umass.edu/academics/ms-computer-science-campus/how-apply-ms-program-campus",
+     "logo": "umass",
      "dates": [
       {
        "date": "2026-12-15",
@@ -119,6 +122,7 @@
      "place": "Los Angeles, CA",
      "status": "Planned",
      "url": "https://viterbigradadmission.usc.edu/programs/masters/msprograms/computer-science/ms-computer-science-artificial-intelligence/",
+     "logo": "usc",
      "dates": [
       {
        "date": "2026-12-15",
@@ -148,6 +152,7 @@
      "place": "Atlanta, GA",
      "status": "In progress",
      "url": "https://ece.gatech.edu/future-students/graduate-admissions",
+     "logo": "gt",
      "dates": [
       {
        "date": "2026-12-16",
@@ -177,6 +182,7 @@
      "place": "Gainesville, FL",
      "status": "Planned",
      "url": "https://cise.ufl.edu/admissions/graduate/",
+     "logo": "uf",
      "dates": [
       {
        "date": "2027-01-05",
@@ -206,6 +212,7 @@
      "place": "Seattle, WA",
      "status": "Planned",
      "url": "https://www.ece.uw.edu/academics/pmp/",
+     "logo": "washington",
      "dates": [
       {
        "date": "2027-01-05",
@@ -235,6 +242,7 @@
      "place": "San Diego, CA",
      "status": "Planned",
      "url": "https://www.ece.ucsd.edu/graduate/graduate-admissions",
+     "logo": "ucsd",
      "dates": [
       {
        "date": "2027-01-06",
@@ -258,6 +266,7 @@
      "place": "College Station, TX",
      "status": "Planned",
      "url": "https://engineering.tamu.edu/cse/admissions-and-aid/graduate-admissions/index.html",
+     "logo": "tamu",
      "dates": [
       {
        "date": "2027-01-15",
@@ -281,6 +290,7 @@
      "place": "Boulder, CO",
      "status": "Planned",
      "url": "https://www.colorado.edu/cs/admissions/graduate-admissions/how-apply/how-apply-masters-program",
+     "logo": "cu",
      "dates": [
       {
        "date": "2027-01-15",
@@ -310,6 +320,7 @@
      "place": "Madison, WI",
      "status": "Planned",
      "url": "https://www.cs.wisc.edu/grad/programs/admissions/",
+     "logo": "wisconsin",
      "dates": [
       {
        "date": "2027-02-15",
@@ -339,6 +350,7 @@
      "place": "Urbana, IL",
      "status": "In progress",
      "url": "https://cs.illinois.edu/admissions/graduate/applications-process-requirements",
+     "logo": "uiuc",
      "dates": [
       {
        "date": "2027-05-01",
@@ -368,6 +380,7 @@
      "place": "Urbana, IL",
      "status": "Planned",
      "url": "https://ece.illinois.edu/admissions/graduate/meng-degree",
+     "logo": "uiuc",
      "dates": [
       {
        "date": "2027-06-01",

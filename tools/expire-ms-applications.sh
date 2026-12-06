@@ -2,6 +2,8 @@
 # Take the MS applications view down when its 24-hour TTL ends.
 # Idempotent. The 24h stamp lives in src/data/ms-applications.json (expiresAt) and on the page.
 set -euo pipefail
+export HOME="${HOME:-/home/claw}"
+export PATH="/home/claw/.local/bin:/usr/local/bin:/usr/bin:/bin"
 cd "$(dirname "$0")/.."
 
 if [ ! -d src/pages/pages/ms-applications ]; then

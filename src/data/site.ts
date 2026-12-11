@@ -92,7 +92,11 @@ type BackgroundItem = {
 
 export const background: { papers: BackgroundItem[]; recognition: BackgroundItem[] } = {
   papers: [
-    { title: 'From Hand-Drawn Schematics to Structural Circuit Netlists', meta: 'First author · manuscript' },
+    {
+      title: 'From Hand-Drawn Schematics to Structural Circuit Netlists',
+      meta: 'First author · IEEE Access',
+      url: 'https://doi.org/10.1109/ACCESS.2026.3758721',
+    },
     {
       title: 'Optimizing Text Summarization: Benchmarking LLMs vs Domain Specialized Architectures',
       meta: 'Co-author · IJFIS',

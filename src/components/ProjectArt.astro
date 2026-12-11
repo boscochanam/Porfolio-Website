@@ -1,5 +1,5 @@
 ---
-interface Props { art: 'spice' | 'hermes' | 'video' | 'dashboard' | 'audio'; label: string }
+interface Props { art: 'spice' | 'hermes' | 'video' | 'dashboard'; label: string }
 const { art, label } = Astro.props;
 ---
 <svg class={`art art-${art}`} viewBox="0 0 320 180" role="img" aria-label={label}>
@@ -76,26 +76,6 @@ const { art, label } = Astro.props;
       <path class="ln mut" d="M36 98H180M216 38H262M216 48H246M216 84H272M216 94H240M128 134H284M128 144H232M36 136H72M36 146H90" />
       <rect class="fill" x="276" y="80" width="10" height="10" />
       <g class="tx"><text x="36" y="40">today</text></g>
-    </>
-  )}
-  {art === 'audio' && (
-    <>
-      <g class="ln">
-        <rect x="36" y="48" width="22" height="40" rx="11" />
-        <path d="M28 76a19 19 0 0 0 38 0M47 95V110M37 110H57" />
-        <rect x="128" y="56" width="74" height="48" rx="4" />
-        <path d="M236 92V80a26 26 0 0 1 52 0V92" />
-        <rect x="230" y="88" width="12" height="24" rx="3" /><rect x="282" y="88" width="12" height="24" rx="3" />
-      </g>
-      <path class="ln mut" d="M76 80V84M82 72V92M88 66V98M94 74V90M100 78V86" />
-      <path class="ln mut" d="M140 92V84M150 92V72M160 92V78M170 92V68M180 92V80M190 92V86" />
-      <path class="ln" d="M108 82H122M116 76l6 6-6 6M208 82H222M216 76l6 6-6 6" />
-      <g class="tx">
-        <text x="47" y="140" text-anchor="middle">mic</text>
-        <text x="165" y="46" text-anchor="middle">vocal chain</text>
-        <text x="165" y="140" text-anchor="middle">3-6 ms</text>
-        <text x="262" y="140" text-anchor="middle">headphones</text>
-      </g>
     </>
   )}
 </svg>

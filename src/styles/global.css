@@ -48,7 +48,7 @@ h1,h2,h3{font-family:var(--sans);margin:0;letter-spacing:-.015em}
 .cs:hover{border-color:#4a4843;transform:translateY(-2px)}
 .cs-media{display:block;width:100%;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--plate);overflow:hidden}
 .cs-media{aspect-ratio:3/1;padding:10px 0}
-video.cs-media{object-fit:cover;padding:0}
+video.cs-media{aspect-ratio:16/9;object-fit:contain;padding:14px 0;background:#0e1016}
 .cs-body{padding:22px 26px 24px}
 .cs-id{display:flex;align-items:center;gap:14px;margin:0 0 14px;color:inherit}
 .cs-id .ln-name{font:650 19px/1.25 var(--sans);margin:0;letter-spacing:-.01em}
@@ -64,7 +64,7 @@ a.btn-primary{background:var(--ink);border-color:var(--ink);color:#111110}
 a.btn-primary:hover{background:#fff;border-color:#fff;color:#111110}
 a.btn .ext{width:11px;height:11px;transition:transform .15s}
 a.btn:hover .ext{transform:translate(1.5px,-1.5px)}
-@media (max-width:560px){.cs-body{padding:18px 18px 20px}.cs-links .btn{flex:1 1 auto;justify-content:center}}
+@media (max-width:560px){video.cs-media{aspect-ratio:1/1;padding:8px 0}.cs-body{padding:18px 18px 20px}.cs-links .btn{flex:1 1 auto;justify-content:center}}
 @media (prefers-reduced-motion:reduce){.cs,a.btn,a.btn .ext{transition:none}.cs:hover{transform:none}}
 .cs-stack{font:400 14px/1.45 var(--sans);color:var(--muted)}
 

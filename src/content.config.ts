@@ -22,6 +22,7 @@ const projects = defineCollection({
     releaseRepo: z.string().optional(),
     demoVideo: z.string().optional(),
     demoPoster: z.string().optional(),
+    mediaFramed: z.boolean().default(false),
     art: z.enum(['spice', 'hermes', 'video', 'dashboard']).optional(),
     note: z.string().optional(),
   }),

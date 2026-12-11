@@ -7,6 +7,8 @@ outcome: "Beats every rule-based baseline · wire extraction **F1 0.973** · hum
 home: false
 stack: [PyTorch, YOLO, OpenCV]
 art: spice
+demoVideo: /media/circuit-pipeline.mp4
+demoPoster: /media/circuit-pipeline.webp
 pageUrl: https://circuit.boscochanam.com/
 codeUrl: https://github.com/boscochanam/circuit-digitization
 ---

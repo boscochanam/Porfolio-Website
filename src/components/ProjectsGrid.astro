@@ -47,7 +47,7 @@ const entries = [...linked, ...unlinked];
     return (
     <article class="cs">
       {d.demoVideo ? (
-        <video class="cs-media" data-autoplay src={d.demoVideo} poster={d.demoPoster} muted loop playsinline preload="none" aria-label={`${d.title} demo`}></video>
+        <video class:list={["cs-media", { "cs-media-framed": d.mediaFramed }]} data-autoplay src={d.demoVideo} poster={d.demoPoster} muted loop playsinline preload="none" aria-label={`${d.title} demo`}></video>
       ) : d.art && (
         <div class="cs-media media-art"><ProjectArt art={d.art} label={`Illustration: ${d.title}`} /></div>
       )}

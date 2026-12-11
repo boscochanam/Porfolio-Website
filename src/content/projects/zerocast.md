@@ -10,6 +10,7 @@ icon: zerocast
 stack: [C++, Windows audio, DSP]
 demoVideo: /media/zerocast-pitch.mp4
 demoPoster: /media/zerocast-pitch.webp
+releaseRepo: boscochanam/ZeroCast
 codeUrl: https://github.com/boscochanam/ZeroCast
 downloadUrl: https://github.com/boscochanam/ZeroCast/releases/latest
 ---

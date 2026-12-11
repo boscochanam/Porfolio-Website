@@ -23,6 +23,14 @@ const workEntry = (project: WorkProject): WorkEntry => ({
   page: project.data.pageUrl ?? null,
 });
 const workEntries = work.map(workEntry);
+const releases = new Map<string, { tag: string; url: string }>();
+await Promise.all(work.filter((p) => p.data.releaseRepo).map(async (p) => {
+  const repo = p.data.releaseRepo!;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) { const j = await r.json(); releases.set(repo, { tag: j.tag_name, url: j.html_url }); }
+  } catch {}
+}));
 const linked = workEntries.filter((entry) => entry.code || entry.demo || entry.download || entry.page);
 const unlinked = workEntries.filter((entry) => !entry.code && !entry.demo && !entry.download && !entry.page);
 const entries = [...linked, ...unlinked];
@@ -46,7 +54,7 @@ const entries = [...linked, ...unlinked];
       <div class="cs-body">
         <div class="cs-id">
           <Tile icon={d.icon} />
-          <span class="ln-main"><h3 class="ln-name">{d.name ?? d.title}</h3><span class="ln-short">{d.kind}</span></span>
+          <span class="ln-main"><h3 class="ln-name">{d.name ?? d.title}{d.releaseRepo && releases.get(d.releaseRepo) && <a class="cs-ver" href={releases.get(d.releaseRepo)!.url} target="_blank" rel="noopener" aria-label={`Latest release ${releases.get(d.releaseRepo)!.tag}`}>{releases.get(d.releaseRepo)!.tag}</a>}</h3><span class="ln-short">{d.kind}</span></span>
         </div>
         <p class="cs-summary">{d.summary}</p>
         <p class="cs-outcome" set:html={rich(d.outcome)} />

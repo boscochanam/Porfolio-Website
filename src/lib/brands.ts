@@ -31,4 +31,5 @@ export const brands: Record<string, BrandMark> = {
   symbiosis: { img: '/brands/symbiosis.webp' },
   flipkart: { img: '/brands/flipkart.webp' },
   air: { img: '/brands/air.webp' },
+  zerocast: { img: '/brands/zerocast.png' },
 };

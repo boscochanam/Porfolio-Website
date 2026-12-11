@@ -23,8 +23,10 @@ const sh = (p: any) => p.data.short ?? p.data.summary;
             ? <video class:list={['fb-media', { framed: p.data.mediaFramed }]} src={card(p.data.demoVideo)} poster={card(p.data.demoPoster)} muted loop playsinline preload="metadata"></video>
             : <div class="fb-media fa-art"><ProjectArt art={p.data.art!} label={p.data.title} /></div>}
           <span class="fb-body">
-            <span class="fb-kind">{p.data.kind}</span>
-            <span class="fb-name">{nm(p)}</span>
+            <span class="fb-id">
+              <Tile icon={p.data.icon} />
+              <span class="fb-ttl"><span class="fb-name">{nm(p)}</span><span class="fb-kind">{p.data.kind}</span></span>
+            </span>
             <span class="fb-out" set:html={rich(p.data.outcome)} />
           </span>
         </a>
@@ -52,7 +54,9 @@ const sh = (p: any) => p.data.short ?? p.data.summary;
   .fb-card:hover{border-color:#6a675f}
   .fb-media{width:100%;aspect-ratio:2/1;object-fit:contain;display:block;border-bottom:1px solid var(--line);background:var(--plate)}
   .fb-media.framed{object-fit:contain;padding:8px;background:#13161e}
-  .fb-body{display:flex;flex-direction:column;gap:3px;padding:12px 14px 14px}
+  .fb-body{display:flex;flex-direction:column;gap:9px;padding:12px 14px 14px}
+  .fb-id{display:flex;align-items:center;gap:12px}
+  .fb-ttl{display:flex;flex-direction:column;gap:2px;min-width:0}
   .fb-kind{font:500 11.5px/1.3 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
   .fb-name{font:600 16px/1.3 var(--sans)}
   .fb-out{font:400 13.5px/1.4 var(--sans);color:var(--pearl-dim)}

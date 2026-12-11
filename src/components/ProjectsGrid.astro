@@ -11,6 +11,7 @@ type WorkEntry = {
   code: string | null;
   demo: string | null;
   download: string | null;
+  page: string | null;
 };
 
 const work = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
@@ -19,10 +20,11 @@ const workEntry = (project: WorkProject): WorkEntry => ({
   code: project.data.codeUrl && project.data.codeUrl !== '#' ? project.data.codeUrl : null,
   demo: project.data.demoUrl && project.data.demoUrl !== '#' ? project.data.demoUrl : null,
   download: project.data.downloadUrl ?? null,
+  page: project.data.pageUrl ?? null,
 });
 const workEntries = work.map(workEntry);
-const linked = workEntries.filter((entry) => entry.code || entry.demo || entry.download);
-const unlinked = workEntries.filter((entry) => !entry.code && !entry.demo && !entry.download);
+const linked = workEntries.filter((entry) => entry.code || entry.demo || entry.download || entry.page);
+const unlinked = workEntries.filter((entry) => !entry.code && !entry.demo && !entry.download && !entry.page);
 const entries = [...linked, ...unlinked];
 ---
 <div class="cs-list">
@@ -40,8 +42,9 @@ const entries = [...linked, ...unlinked];
       <p class="cs-summary">{entry.project.data.summary}</p>
       <p class="cs-outcome" set:html={rich(entry.project.data.outcome)} />
       {entry.project.data.stack.length > 0 && <p class="cs-stack">{entry.project.data.stack.join(' · ')}</p>}
-      {(entry.code || entry.demo || entry.download) && (
+      {(entry.code || entry.demo || entry.download || entry.page) && (
         <div class="cs-links">
+          {entry.page && <a class="ik" href={entry.page}><span>Project page</span><Icon name="arrow" class="ext" /></a>}
           {entry.code && <a class="ik" href={entry.code}><span>Code</span><Icon name="arrow" class="ext" /></a>}
           {entry.demo && <a class="ik" href={entry.demo}><span>Demo</span><Icon name="arrow" class="ext" /></a>}
           {entry.download && <a class="ik" href={entry.download}><span>Download</span><Icon name="arrow" class="ext" /></a>}

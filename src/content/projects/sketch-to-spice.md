@@ -7,6 +7,7 @@ outcome: "Beats every rule-based baseline · wire extraction **F1 0.973** · hum
 home: false
 stack: [PyTorch, YOLO, OpenCV]
 art: spice
+pageUrl: https://boscochanam.github.io/circuit-digitization/
 ---
 
 First-author research paper.

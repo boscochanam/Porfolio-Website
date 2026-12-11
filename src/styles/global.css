@@ -48,7 +48,7 @@ h1,h2,h3{font-family:var(--sans);margin:0;letter-spacing:-.015em}
 .cs:hover{border-color:#4a4843}
 .cs-media{display:block;width:100%;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--plate);overflow:hidden}
 .cs-media{aspect-ratio:3/1;padding:10px 0}
-video.cs-media{aspect-ratio:2/1;object-fit:cover;padding:0;background:#13161e}
+video.cs-media{aspect-ratio:2/1;object-fit:contain;padding:14px 14px 16px;background:#13161e}
 .cs-body{padding:22px 26px 24px}
 .cs-id{display:flex;align-items:center;gap:14px;margin:0 0 14px;color:inherit}
 .cs-id .ln-name{font:650 19px/1.25 var(--sans);margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}

@@ -8,6 +8,7 @@ const all = await getCollection('projects');
 const feat = pick.map((id) => all.find((p) => p.id === id)!).filter(Boolean);
 const rest = all.filter((p) => !pick.includes(p.id) && p.data.home).sort((a, b) => a.data.order - b.data.order);
 const nm = (p: any) => p.data.name ?? (p.id === 'sketch-to-spice' ? 'Circuit netlists' : p.data.title);
+const card = (u?: string) => u && u.replace(/\.(mp4|webp)$/, '-card.$1');
 const sh = (p: any) => p.data.short ?? p.data.summary;
 ---
 <section class="blk" id="work">
@@ -19,7 +20,7 @@ const sh = (p: any) => p.data.short ?? p.data.summary;
       {feat.map((p) => (
         <a class="fb-card" href="/projects/">
           {p.data.demoVideo
-            ? <video class:list={['fb-media', { framed: p.data.mediaFramed }]} src={p.data.demoVideo} poster={p.data.demoPoster} muted loop playsinline preload="metadata"></video>
+            ? <video class:list={['fb-media', { framed: p.data.mediaFramed }]} src={card(p.data.demoVideo)} poster={card(p.data.demoPoster)} muted loop playsinline preload="metadata"></video>
             : <div class="fb-media fa-art"><ProjectArt art={p.data.art!} label={p.data.title} /></div>}
           <span class="fb-body">
             <span class="fb-kind">{p.data.kind}</span>

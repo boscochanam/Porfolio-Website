@@ -21,7 +21,7 @@ const projects = defineCollection({
     pageUrl: z.string().optional(),
     demoVideo: z.string().optional(),
     demoPoster: z.string().optional(),
-    art: z.enum(['spice', 'hermes', 'video', 'dashboard']).optional(),
+    art: z.enum(['spice', 'hermes', 'video', 'dashboard', 'audio']).optional(),
     note: z.string().optional(),
   }),
 });

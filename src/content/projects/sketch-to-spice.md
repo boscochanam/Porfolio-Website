@@ -8,6 +8,7 @@ home: false
 stack: [PyTorch, YOLO, OpenCV]
 art: spice
 pageUrl: https://boscochanam.github.io/circuit-digitization/
+codeUrl: https://github.com/boscochanam/circuit-digitization
 ---
 
 First-author research paper.

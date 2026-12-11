@@ -8,6 +8,7 @@ name: ZeroCast
 short: Hear your own voice while you sing, without the delay
 icon: zerocast
 stack: [C++, Windows audio, DSP]
+art: audio
 codeUrl: https://github.com/boscochanam/ZeroCast
 downloadUrl: https://github.com/boscochanam/ZeroCast/releases/latest
 ---

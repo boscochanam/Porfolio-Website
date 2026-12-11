@@ -28,31 +28,39 @@ const unlinked = workEntries.filter((entry) => !entry.code && !entry.demo && !en
 const entries = [...linked, ...unlinked];
 ---
 <div class="cs-list">
-  {entries.map((entry) => (
+  {entries.map((entry) => {
+    const d = entry.project.data;
+    const links = [
+      entry.page && { href: entry.page, label: 'Project page' },
+      entry.demo && { href: entry.demo, label: 'Demo' },
+      entry.download && { href: entry.download, label: 'Download' },
+      entry.code && { href: entry.code, label: 'Code' },
+    ].filter(Boolean) as { href: string; label: string }[];
+    return (
     <article class="cs">
-      <div class="cs-id">
-        <Tile icon={entry.project.data.icon} />
-        <span class="ln-main"><span class="ln-name">{entry.project.data.name ?? entry.project.data.title}</span><span class="ln-short">{entry.project.data.kind}</span></span>
-      </div>
-      {entry.project.data.demoVideo ? (
-        <video class="cs-media" data-autoplay src={entry.project.data.demoVideo} poster={entry.project.data.demoPoster} muted loop playsinline preload="none" aria-label={`${entry.project.data.title} demo`}></video>
-      ) : entry.project.data.art && (
-        <div class="cs-media media-art"><ProjectArt art={entry.project.data.art} label={`Illustration: ${entry.project.data.title}`} /></div>
+      {d.demoVideo ? (
+        <video class="cs-media" data-autoplay src={d.demoVideo} poster={d.demoPoster} muted loop playsinline preload="none" aria-label={`${d.title} demo`}></video>
+      ) : d.art && (
+        <div class="cs-media media-art"><ProjectArt art={d.art} label={`Illustration: ${d.title}`} /></div>
       )}
-      <p class="cs-summary">{entry.project.data.summary}</p>
-      <p class="cs-outcome" set:html={rich(entry.project.data.outcome)} />
-      {entry.project.data.stack.length > 0 && <p class="cs-stack">{entry.project.data.stack.join(' · ')}</p>}
-      {(entry.code || entry.demo || entry.download || entry.page) && (
-        <div class="cs-links">
-          {entry.page && <a class="ik" href={entry.page}><span>Project page</span><Icon name="arrow" class="ext" /></a>}
-          {entry.code && <a class="ik" href={entry.code}><span>Code</span><Icon name="arrow" class="ext" /></a>}
-          {entry.demo && <a class="ik" href={entry.demo}><span>Demo</span><Icon name="arrow" class="ext" /></a>}
-          {entry.download && <a class="ik" href={entry.download}><span>Download</span><Icon name="arrow" class="ext" /></a>}
+      <div class="cs-body">
+        <div class="cs-id">
+          <Tile icon={d.icon} />
+          <span class="ln-main"><h3 class="ln-name">{d.name ?? d.title}</h3><span class="ln-short">{d.kind}</span></span>
         </div>
-      )}
-      {entry.project.data.note && <p class="cs-stack">{entry.project.data.note}</p>}
+        <p class="cs-summary">{d.summary}</p>
+        <p class="cs-outcome" set:html={rich(d.outcome)} />
+        {d.stack.length > 0 && <ul class="cs-stack-chips" aria-label="Stack">{d.stack.map((t) => <li>{t}</li>)}</ul>}
+        {links.length > 0 && (
+          <div class="cs-links">
+            {links.map((l, i) => <a class:list={['btn', { 'btn-primary': i === 0 }]} href={l.href} target="_blank" rel="noopener">{l.label}<Icon name="arrow" class="ext" /></a>)}
+          </div>
+        )}
+        {d.note && <p class="cs-stack">{d.note}</p>}
+      </div>
     </article>
-  ))}
+    );
+  })}
 </div>
 
 <script>

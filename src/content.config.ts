@@ -17,6 +17,7 @@ const projects = defineCollection({
     stack: z.array(z.string()).default([]),
     codeUrl: z.string().optional(),
     demoUrl: z.string().optional(),
+    downloadUrl: z.string().optional(),
     demoVideo: z.string().optional(),
     demoPoster: z.string().optional(),
     art: z.enum(['spice', 'hermes', 'video', 'dashboard']).optional(),

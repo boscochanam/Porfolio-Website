@@ -32,5 +32,6 @@ export const brands: Record<string, BrandMark> = {
   flipkart: { img: '/brands/flipkart.webp' },
   air: { img: '/brands/air.webp' },
   zerocast: { img: '/brands/zerocast.png' },
+  dualdownloader: { img: '/brands/dualdownloader.png' },
   circuit: { img: '/brands/circuit.svg' },
 };

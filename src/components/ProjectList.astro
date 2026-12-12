@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import ProjectArt from './ProjectArt.astro';
 import Tile from './Tile.astro';
 import { rich } from '../lib/rich';
-const pick = ['sketch-to-spice', 'zerocast', 'hermes-agent'];
+const pick = ['sketch-to-spice', 'zerocast', 'dualdownloader', 'hermes-agent'];
 const all = await getCollection('projects');
 const feat = pick.map((id) => all.find((p) => p.id === id)!).filter(Boolean);
 const rest = all.filter((p) => !pick.includes(p.id) && p.data.home).sort((a, b) => a.data.order - b.data.order);

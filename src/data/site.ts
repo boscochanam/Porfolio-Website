@@ -100,7 +100,7 @@ export const background: { papers: BackgroundItem[]; recognition: BackgroundItem
     {
       title: 'Optimizing Text Summarization: Benchmarking LLMs vs Domain Specialized Architectures',
       meta: 'Co-author · IJFIS',
-      url: 'https://doi.org/10.5391/IJFIS.2025.25.3.364',
+      url: 'https://doi.org/10.5391/ijfis.2025.09.25.3.364',
     },
   ],
   recognition: [

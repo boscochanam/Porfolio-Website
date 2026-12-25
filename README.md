@@ -48,7 +48,7 @@ bench/                    performance benchmark
 | Sky scene and look | `sky` in `src/data/site.ts`, looks in `src/scripts/sky/palettes.ts` |
 | Share card | `design/og-card.html`, then render to `public/og.jpg` |
 | Hosted API pages | `npm run publish`; see below |
-| MS applications page | `public/pages/ms-applications/`, two encrypted files. `ms-share.timer` (`~/Projects/ms-dashboard`) commits them to `main` by itself, so pull before you push. Do not edit them here. Unlisted; it opens only with the key in the link. |
+| MS applications page | `/ms`: two encrypted files in `public/ms/`, committed to `main` by `ms-share.timer` (`~/Projects/ms-dashboard`), so pull before you push. Do not edit them here. The PIN and Face ID gate is `worker/lib/pins.js`: `/p/ms/__setup` sets the PIN, and the Worker releases the decryption key only after login. |
 | Third-party credits | `THIRD_PARTY_NOTICES.md` |
 
 Strings in `site.ts` and project frontmatter may use `**bold**`.

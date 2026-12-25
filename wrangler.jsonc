@@ -13,6 +13,10 @@
   "kv_namespaces": [
     { "binding": "PAGES" }
   ],
+  // PIN tries for a whole page, per minute and Cloudflare location. Face ID is not limited by it.
+  "ratelimits": [
+    { "name": "PIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
   "triggers": {
     "crons": ["23 * * * *"]
   },

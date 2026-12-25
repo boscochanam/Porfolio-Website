@@ -3,7 +3,8 @@ import { hashPassword, kdfIterations, verifyPassword } from './lib/password.js';
 import { cookieName, expiredCookie, newSessionId, randomToken, readCookie, sessionCookie, signSession, timingSafeEqual, verifySession } from './lib/session.js';
 import { deleteFile, deletePage, deleteTemporary, getFile, getPage, getTemporary, isExpired, listFiles, listPages, putFile, putPage, putTemporary, StorageNotConfiguredError } from './lib/store.js';
 import { authenticationOptions, bytesToBase64url, registrationOptions, verifyAuthentication, verifyRegistration } from './lib/passkeys.js';
-import { injectHostedPages, renderError, renderLogin, renderNotFound, renderPasskeyEnroll } from './lib/render.js';
+import { contentKey, isPin, isSetupSecret, PIN_PAGES } from './lib/pins.js';
+import { injectHostedPages, renderError, renderLogin, renderNotFound, renderPasskeyEnroll, renderPinSetup } from './lib/render.js';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_META_BYTES = 32 * 1024;
@@ -13,6 +14,7 @@ const LOGIN_WINDOW = 15 * 60;
 const PASSKEY_LIMIT = 30;
 const PASSKEY_CHALLENGE_SECONDS = 5 * 60;
 const PASSKEY_ENROLL_SECONDS = 15 * 60;
+const MAX_PASSKEYS = 20;
 
 const JSON_HEADERS = {
   'content-type': 'application/json; charset=utf-8',
@@ -100,11 +102,13 @@ async function handlePage(request, env, url) {
   }
   if (!isValidSlug(slug)) return pageResponse(renderNotFound(), 404);
 
-  const meta = await getPage(env, slug);
-  if (!meta) return pageResponse(renderNotFound(), 404);
-
   const rest = slash === -1 ? '' : raw.slice(slash);
   const authPath = rest.replace(/\/+$/, '');
+  const pinPage = Object.hasOwn(PIN_PAGES, slug) ? PIN_PAGES[slug] : null;
+  if (pinPage && authPath === '/__setup') return await handlePinSetup(request, env, url, slug, pinPage);
+
+  const meta = await getPage(env, slug);
+  if (!meta) return pageResponse(renderNotFound(), 404);
 
   if (authPath === '/__auth' || authPath === '__auth') return await handleAuth(request, env, url, slug, meta);
   if (authPath === '/__logout' || authPath === '__logout') return handleLogout(request, url, slug, meta);
@@ -130,6 +134,7 @@ async function handlePage(request, env, url) {
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed();
+  if (pinPage && rest === '/') return redirect(pinPage.home, 302);
 
   let filePath = rest.startsWith('/') ? rest.slice(1) : rest;
   const directoryRequest = filePath === '' || filePath.endsWith('/');
@@ -148,6 +153,64 @@ async function handlePage(request, env, url) {
   return serveFile(request, meta, path, file);
 }
 
+async function handlePinSetup(request, env, url, slug, page) {
+  const show = (error, status) => pageResponse(renderPinSetup({ slug, title: page.title, error }), status);
+  if (request.method === 'GET') return show('', 200);
+  if (request.method !== 'POST') return methodNotAllowed();
+  const sessionSecret = env.PAGES_SESSION_SECRET || env.PAGES_API_TOKEN;
+  if (!sessionSecret) return show('The server has no session secret.', 503);
+  const body = await request.text();
+  if (body.length > 1024) return show('That request was too large.', 413);
+  const form = new URLSearchParams(body);
+  const secret = form.get('secret') || '';
+  if (!(await isSetupSecret(page, secret))) return show('Open this page from the dashboard link.', 403);
+  const pin = form.get('pin') || '';
+  if (!isPin(pin)) return show('Use 4 to 12 digits.', 400);
+
+  const existing = await getPage(env, slug);
+  const now = new Date().toISOString();
+  const meta = {
+    slug,
+    title: page.title,
+    description: '',
+    label: null,
+    listed: false,
+    password: await hashPassword(pin, kdfIterations(env.PAGES_KDF_ITERATIONS)),
+    passkeys: [],
+    sessionId: newSessionId(),
+    expiresAt: null,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+  };
+  await putFile(env, slug, 'key.json', new TextEncoder().encode(JSON.stringify({ key: await contentKey(secret) })), 'application/json');
+  await putPage(env, meta);
+  return await openSession(env, url, slug, meta, sessionSecret, await faceIdOffer(env, slug));
+}
+
+async function faceIdOffer(env, slug) {
+  const token = randomToken(24);
+  const expiresAt = new Date(Date.now() + PASSKEY_ENROLL_SECONDS * 1000).toISOString();
+  await putTemporary(env, `enroll:${token}`, { slug, name: 'Face ID', self: true, expiresAt }, PASSKEY_ENROLL_SECONDS);
+  return `/p/${slug}/__passkey/enroll?token=${token}`;
+}
+
+function deviceTag(slug, meta) {
+  return `${slug}:${meta.password?.id || ''}`;
+}
+
+async function openSession(env, url, slug, meta, secret, location) {
+  const ttl = sessionTtl(env);
+  const token = await signSession(secret, slug, authVersion(meta), Math.floor(Date.now() / 1000) + ttl);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location,
+      'set-cookie': sessionCookie(slug, token, { maxAge: ttl, secure: url.protocol === 'https:' }),
+      'cache-control': 'no-store',
+    },
+  });
+}
+
 async function handleAuth(request, env, url, slug, meta) {
   if (!pageProtected(meta)) return redirect(`/p/${slug}/`, 302);
   const secret = env.PAGES_SESSION_SECRET || env.PAGES_API_TOKEN;
@@ -155,14 +218,12 @@ async function handleAuth(request, env, url, slug, meta) {
   const hasPassword = Boolean(meta.password);
   const hasPasskeys = Boolean(meta.passkeys?.length);
   const queryNext = safeNext(url.searchParams.get('next'), slug);
-  const base = { slug, title: meta.title, next: queryNext, hasPassword, hasPasskeys };
+  const pin = Object.hasOwn(PIN_PAGES, slug);
+  const base = { slug, title: meta.title, next: queryNext, hasPassword, hasPasskeys, pin, device: deviceTag(slug, meta) };
 
   if (!secret || !authId) {
     return pageResponse(renderLogin({ ...base, error: 'This page is protected, but the server has no session secret.' }), 503);
   }
-
-  const secure = url.protocol === 'https:';
-  const ttl = sessionTtl(env);
 
   if (request.method === 'GET') {
     if (await isAuthorized(request, env, slug, meta)) return redirect(queryNext, 303);
@@ -185,6 +246,10 @@ async function handleAuth(request, env, url, slug, meta) {
     return pageResponse(renderLogin({ ...withNext, error: 'This page uses Face ID. Use the passkey button.' }), 400);
   }
 
+  if (pin && env.PIN_LIMIT && !(await env.PIN_LIMIT.limit({ key: slug })).success) {
+    return pageResponse(renderLogin({ ...withNext, error: retryMessage(60) }), 429, { 'retry-after': '60' });
+  }
+
   const gate = await reserveLoginAttempt(env, request, slug);
   if (!gate.allowed) {
     return pageResponse(
@@ -198,21 +263,13 @@ async function handleAuth(request, env, url, slug, meta) {
     const wait = loginDelay(gate.attempts);
     return pageResponse(renderLogin({
       ...withNext,
-      error: wait ? `That password didn’t work. Try again in ${wait} seconds.` : 'That password didn’t work.',
+      error: `That ${pin ? 'PIN' : 'password'} didn’t work.${wait ? ` Try again in ${wait} seconds.` : ''}`,
     }), 401);
   }
 
   await clearLoginAttempts(env, request, slug);
-  const expiresAt = Math.floor(Date.now() / 1000) + ttl;
-  const token = await signSession(secret, slug, authId, expiresAt);
-  return new Response(null, {
-    status: 303,
-    headers: {
-      location: next,
-      'set-cookie': sessionCookie(slug, token, { maxAge: ttl, secure }),
-      'cache-control': 'no-store',
-    },
-  });
+  const offer = pin && (meta.passkeys || []).length < MAX_PASSKEYS;
+  return await openSession(env, url, slug, meta, secret, offer ? await faceIdOffer(env, slug) : next);
 }
 
 function handleLogout(request, url, slug, meta) {
@@ -321,7 +378,7 @@ async function handlePasskeyEnrollPage(request, env, url, slug, meta) {
   if (!enrollment || enrollment.slug !== slug) {
     return pageResponse(renderError('Enrollment link expired', 'Ask for a new passkey enrolment link.'), 410);
   }
-  return pageResponse(renderPasskeyEnroll({ slug, title: meta.title, token, name: enrollment.name || 'Passkey' }), 200);
+  return pageResponse(renderPasskeyEnroll({ slug, title: meta.title, token, name: enrollment.name || 'Passkey', self: Boolean(enrollment.self), device: deviceTag(slug, meta) }), 200);
 }
 
 async function handlePasskeyEnrollOptions(request, env, url, slug, meta) {
@@ -400,7 +457,7 @@ async function handlePasskeyEnrollVerify(request, env, url, slug, meta) {
     backedUp: info.credentialBackedUp,
   });
 
-  const updated = { ...latest, passkeys, sessionId: newSessionId(), updatedAt: now };
+  const updated = { ...latest, passkeys, sessionId: enrollment.self ? authVersion(latest) : newSessionId(), updatedAt: now };
   await putPage(env, updated);
   await deleteTemporary(env, `enroll:${token}`);
 

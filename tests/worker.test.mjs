@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { scheduled } from '../worker/index.js';
 import { contentTypeFor, escapeHtml, isValidSlug, normalizeFilePath, withCharset } from '../worker/lib/content.js';
+import { contentKey, PIN_PAGES } from '../worker/lib/pins.js';
 import { hashPassword, verifyPassword } from '../worker/lib/password.js';
 import { signSession, verifySession } from '../worker/lib/session.js';
 
@@ -195,6 +196,50 @@ test('four-digit PINs work with staggered retries', async () => {
   response = await call(env, '/p/pin/', { headers: { accept: 'text/html', cookie } });
   assert.equal(response.status, 200);
   assert.match(await response.text(), /pin/);
+});
+
+test('a PIN page is set up by its owner, opens with the PIN and offers Face ID', async () => {
+  const env = makeEnv();
+  const owner = 'owner-secret';
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(owner)));
+  PIN_PAGES.demo = { title: 'Demo', home: '/demo/', setupHash: Buffer.from(digest).toString('hex') };
+  const setup = (secret, pin) => call(env, '/p/demo/__setup', { method: 'POST', body: new URLSearchParams({ secret, pin }) });
+
+  assert.equal((await call(env, '/p/demo/__setup')).status, 200);
+  assert.equal((await setup('guess', '123456')).status, 403);
+  assert.equal((await setup('', '123456')).status, 403);
+  assert.equal((await setup(owner, 'abcd')).status, 400);
+  assert.equal((await call(env, '/p/demo/key.json')).status, 404);
+
+  let response = await setup(owner, '123456');
+  assert.equal(response.status, 303);
+  assert.match(response.headers.get('location'), /^\/p\/demo\/__passkey\/enroll\?token=/);
+  const first = getCookie(response, 'pages_demo');
+
+  response = await call(env, '/p/demo/key.json');
+  assert.equal(response.status, 401);
+  assert.doesNotMatch(await response.text(), /key"/);
+  response = await call(env, '/p/demo/key.json', { headers: { cookie: first } });
+  assert.deepEqual(await response.json(), { key: await contentKey(owner) });
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  response = await call(env, '/p/demo/', { headers: { cookie: first } });
+  assert.equal(response.headers.get('location'), '/demo/');
+
+  assert.equal((await login(env, 'demo', '000000')).status, 401);
+  response = await login(env, 'demo', '123456');
+  assert.equal(response.status, 303);
+  const offer = await (await call(env, response.headers.get('location'))).text();
+  assert.match(offer, /Open with Face ID next time/);
+  assert.match(offer, /Not now/);
+
+  await setup(owner, '654321');
+  assert.equal((await call(env, '/p/demo/key.json', { headers: { cookie: first } })).status, 401);
+  assert.equal((await login(env, 'demo', '123456')).status, 401);
+
+  env.PIN_LIMIT = { limit: async () => ({ success: false }) };
+  assert.equal((await login(env, 'demo', '654321')).status, 429);
+  assert.doesNotMatch(JSON.stringify(await (await call(env, '/api/pages')).json()), /Demo/);
+  delete PIN_PAGES.demo;
 });
 
 test('invalid uploads and deletions', async () => {

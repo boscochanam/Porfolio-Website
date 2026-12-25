@@ -118,6 +118,12 @@ async function handlePage(request, env, url) {
   if (authPath === '/__passkey/options') return await handlePasskeyOptions(request, env, url, slug, meta);
   if (authPath === '/__passkey/verify') return await handlePasskeyVerify(request, env, url, slug, meta);
 
+  if (pinPage && authPath === '/__passkey/add') {
+    if (!(await isAuthorized(request, env, slug, meta))) return redirect(`/p/${slug}/__auth`, 302);
+    if ((meta.passkeys || []).length >= MAX_PASSKEYS) return pageResponse(renderError('Too many Face IDs', 'Set a new PIN to clear them all.'), 409);
+    return redirect(`${await faceIdOffer(env, slug)}&add`, 302);
+  }
+
   if (rest === '') return redirect(`/p/${slug}/${url.search}`, 301);
 
   if (pageProtected(meta)) {
@@ -378,7 +384,7 @@ async function handlePasskeyEnrollPage(request, env, url, slug, meta) {
   if (!enrollment || enrollment.slug !== slug) {
     return pageResponse(renderError('Enrollment link expired', 'Ask for a new passkey enrolment link.'), 410);
   }
-  return pageResponse(renderPasskeyEnroll({ slug, title: meta.title, token, name: enrollment.name || 'Passkey', self: Boolean(enrollment.self), device: deviceTag(slug, meta) }), 200);
+  return pageResponse(renderPasskeyEnroll({ slug, title: meta.title, token, name: enrollment.name || 'Passkey', self: Boolean(enrollment.self), add: url.searchParams.has('add'), device: deviceTag(slug, meta) }), 200);
 }
 
 async function handlePasskeyEnrollOptions(request, env, url, slug, meta) {

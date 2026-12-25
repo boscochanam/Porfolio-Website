@@ -232,6 +232,11 @@ test('a PIN page is set up by its owner, opens with the PIN and offers Face ID',
   assert.match(offer, /Open with Face ID next time/);
   assert.match(offer, /Not now/);
 
+  assert.equal((await call(env, '/p/demo/__passkey/add')).headers.get('location'), '/p/demo/__auth');
+  response = await call(env, '/p/demo/__passkey/add', { headers: { cookie: first } });
+  assert.match(response.headers.get('location'), /enroll\?token=[\w-]+&add$/);
+  assert.match(await (await call(env, response.headers.get('location'))).text(), /Send a link to another phone/);
+
   await setup(owner, '654321');
   assert.equal((await call(env, '/p/demo/key.json', { headers: { cookie: first } })).status, 401);
   assert.equal((await login(env, 'demo', '123456')).status, 401);

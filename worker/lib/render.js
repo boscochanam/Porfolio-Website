@@ -118,16 +118,17 @@ const PIN_SETUP_SCRIPT = `
 })();
 `;
 
-export function renderPasskeyEnroll({ slug, title, token, name, self = false, device = '' }) {
+export function renderPasskeyEnroll({ slug, title, token, name, self = false, add = false, device = '' }) {
   if (self) {
     const body = `<div class="mark" aria-hidden="true">${faceIdSvg('mark-ic')}</div>
-<h1>Open with Face ID next time?</h1>
+<h1>${add ? 'Add Face ID' : 'Open with Face ID next time?'}</h1>
 <div class="gap"></div>
-<div data-passkey-enroll data-self data-device="${escapeHtml(device)}" data-token="${escapeHtml(token)}" data-options-url="/p/${slug}/__passkey/enroll/options" data-verify-url="/p/${slug}/__passkey/enroll/verify" data-page-url="/p/${slug}/">
-  <button type="button" class="passkey" data-passkey-enroll-button>${faceIdSvg('passkey-ic')}Use Face ID</button>
+<div data-passkey-enroll data-self ${add ? 'data-add ' : ''}data-device="${escapeHtml(device)}" data-token="${escapeHtml(token)}" data-options-url="/p/${slug}/__passkey/enroll/options" data-verify-url="/p/${slug}/__passkey/enroll/verify" data-page-url="/p/${slug}/">
+  <button type="button" class="passkey" data-passkey-enroll-button>${faceIdSvg('passkey-ic')}${add ? 'On this phone' : 'Use Face ID'}</button>
+  ${add ? '<button type="button" class="second" data-share>Send a link to another phone</button>' : ''}
   <p class="passkey-status" data-passkey-status role="status"></p>
 </div>
-<p class="back"><a href="/p/${escapeHtml(slug)}/" data-skip>Not now</a></p>`;
+<p class="back"><a href="/p/${escapeHtml(slug)}/" ${add ? '' : 'data-skip'}>${add ? 'Back' : 'Not now'}</a></p>`;
     return shell({ title: `Face ID · ${title || slug}`, body, script: PASSKEY_ENROLL_SCRIPT });
   }
   const body = `<div class="mark" aria-hidden="true">${faceIdSvg('mark-ic')}</div>
@@ -190,6 +191,11 @@ const PASSKEY_AUTH_SCRIPT = `
 ${PASSKEY_HELPERS}
   const device = 'faceid:' + root.dataset.device;
   let quiet = localStorage.getItem(device) === 'on' && !document.querySelector('.error');
+  if (localStorage.getItem(device) !== 'on') {
+    const form = document.querySelector('form');
+    const or = document.querySelector('.or');
+    if (form && or && document.querySelector('[inputmode=numeric]')) { form.after(or, root); or.firstElementChild.textContent = 'or'; }
+  }
   if (quiet) setTimeout(() => button.click());
   button.addEventListener('click', async () => {
     const automatic = quiet;
@@ -262,9 +268,23 @@ const PASSKEY_ENROLL_SCRIPT = `
 ${PASSKEY_HELPERS}
   const device = 'faceid:' + root.dataset.device;
   if ('self' in root.dataset) {
-    document.querySelector('[data-skip]').addEventListener('click', () => localStorage.setItem(device, 'off'));
-    if (localStorage.getItem(device) || !window.PublicKeyCredential) return window.location.replace(pageUrl);
-    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then((ok) => { if (!ok) window.location.replace(pageUrl); });
+    const skip = document.querySelector('[data-skip]');
+    if (skip) skip.addEventListener('click', () => localStorage.setItem(device, 'off'));
+    const share = root.querySelector('[data-share]');
+    if (share) share.addEventListener('click', async () => {
+      const url = location.href.replace(/&add$/, '');
+      try {
+        if (navigator.share) await navigator.share({ url });
+        else await navigator.clipboard.writeText(url);
+        status.textContent = (navigator.share ? 'Sent.' : 'Link copied.') + ' It works once, for 15 minutes.';
+      } catch (error) {
+        if (error.name !== 'AbortError') status.textContent = url;
+      }
+    });
+    if ('add' in root.dataset) {
+      if (localStorage.getItem(device) === 'on') { button.hidden = true; }
+    } else if (localStorage.getItem(device) || !window.PublicKeyCredential) return window.location.replace(pageUrl);
+    if (!('add' in root.dataset)) PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then((ok) => { if (!ok) window.location.replace(pageUrl); });
   }
   button.addEventListener('click', async () => {
     status.textContent = '';
@@ -319,6 +339,8 @@ ${PASSKEY_HELPERS}
     } catch (error) {
       status.textContent = error && error.name === 'NotAllowedError'
         ? 'Cancelled or timed out.'
+        : error && error.name === 'InvalidStateError'
+        ? 'This phone already has Face ID.'
         : (error && error.message ? error.message : 'Could not add the passkey.');
       button.disabled = false;
     }
@@ -369,6 +391,9 @@ button{margin-top:4px;width:100%;border:0;border-radius:8px;background:var(--ink
 button:hover{background:#fff}
 button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 .passkey{display:flex;align-items:center;justify-content:center;gap:9px;margin:0}
+.second{margin-top:10px;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.second:hover{background:#1f1f24}
+.passkey[hidden]{display:none}
 .passkey-ic{width:18px;height:18px;flex:none}
 .passkey-status{min-height:20px;margin:8px 0 0;color:var(--red-text);font:500 13px/1.45 "Inter",system-ui,sans-serif;text-align:center}
 .or{display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted);font:500 11px/1 "Inter",system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase}

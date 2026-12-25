@@ -48,7 +48,7 @@ bench/                    performance benchmark
 | Sky scene and look | `sky` in `src/data/site.ts`, looks in `src/scripts/sky/palettes.ts` |
 | Share card | `design/og-card.html`, then render to `public/og.jpg` |
 | Hosted API pages | `npm run publish`; see below |
-| MS applications page | `public/pages/ms-applications/index.html`, one encrypted file written by `make public` in `~/Projects/ms-dashboard`. Do not edit it here. Unlisted; it opens only with the key in the link. |
+| MS applications page | `public/pages/ms-applications/`, two encrypted files. `ms-share.timer` (`~/Projects/ms-dashboard`) commits them to `main` by itself, so pull before you push. Do not edit them here. Unlisted; it opens only with the key in the link. |
 | Third-party credits | `THIRD_PARTY_NOTICES.md` |
 
 Strings in `site.ts` and project frontmatter may use `**bold**`.
